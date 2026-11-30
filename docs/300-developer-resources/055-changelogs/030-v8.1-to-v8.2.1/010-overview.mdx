@@ -26,7 +26,7 @@ A further set of smaller fixes tightens validation in MultiSig, settlement, exte
 
 ## Who this is for
 
-- **Confidential Assets integrators, provers and relayers.** Read [Confidential Assets](./020-confidential-assets.mdx) first. On Testnet, this release **breaks** proof formats, error indices and some call arguments. On Mainnet, the pallet is new, and every role stays closed until governance configures it. On Testnet, governance opens the roles right after the upgrade.
+- **Confidential Assets integrators, provers and relayers.** Read [Confidential Assets](./020-confidential-assets.mdx) first. On Testnet, this release **breaks** proof formats, error indices and some call arguments. On Mainnet, the pallet is new, and every role stays closed until governance configures it. On Testnet, governance opened the roles after the upgrade.
 - **Node and infrastructure operators.** Read [Worker Modules and Node Changes](./030-worker-modules.mdx). Upgrade the node binary along with the runtime, so that confidential-asset proofs are verified by the native worker rather than in the runtime. Validator operators should also note the change to [removing a permissioned validator](./060-other-runtime-changes.mdx#removing-a-permissioned-validator-chills-its-stashes).
 - **NFT issuers and their agents.** [NFT Freezing](./040-nft-freezing.mdx) is new: you can now freeze individual NFTs for a holder, not just a whole holder or collection.
 - **Smart contract developers and EVM indexers.** [Precompile Changes](./050-precompile-changes.mdx) covers `supportsInterface` on the fungible precompile, the new NFT freeze methods, and the **changed event order** of `forcedTransfer` on both precompiles.
@@ -48,7 +48,7 @@ The `ConfidentialAssets` pallet (index 70) was Testnet-only in v8.0 and v8.1. v8
 - **Account-state events.** `AccountStateUpdated` and `FeeAccountStateUpdated` describe every account and fee-account leaf insert, so indexers can follow account state without decoding proofs.
 - **Zero-amount affirmations.** A party can affirm a leg that moves no funds, to refresh its account commitment.
 
-On Mainnet the roles start **closed**: no one can create a confidential asset, or be named as an auditor or mediator, until governance sets the required claims. On Testnet, governance plans to open all three roles immediately after the upgrade so anyone can experiment. See [Confidential Assets](./020-confidential-assets.mdx).
+On Mainnet the roles start **closed**: no one can create a confidential asset, or be named as an auditor or mediator, until governance sets the required claims. On Testnet, governance opened all three roles after the upgrade so anyone can experiment. See [Confidential Assets](./020-confidential-assets.mdx).
 
 ### Worker protocol modules on chain
 

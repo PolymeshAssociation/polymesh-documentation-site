@@ -67,7 +67,7 @@ Identities that fail a check get `MissingRequiredClaim`.
 :::warning Roles start closed
 The upgrade installs, for each role that has no requirement, the role's default claim with an **empty** issuer list: `KnowYourCustomer` with scope `Custom("DART:AssetCreator")`, `Custom("DART:Auditor")` or `Custom("DART:Mediator")`. All three roles are closed until governance replaces them with `set_required_claim`. Until then, creating a confidential asset fails with `MissingRequiredClaim`.
 
-On **Testnet**, governance plans to open all three roles immediately after the upgrade, by calling `remove_required_claim` for each, so that anyone can experiment with confidential assets. On **Mainnet**, the roles stay closed until governance configures the required claims.
+On **Testnet**, governance opened all three roles after the upgrade, by calling `remove_required_claim` for each, so that anyone can experiment with confidential assets. On **Mainnet**, the roles stay closed until governance configures the required claims.
 :::
 
 ## Shared encryption keys
