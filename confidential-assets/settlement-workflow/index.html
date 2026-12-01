@@ -8,8 +8,8 @@
 
 
 <script>window.__COPY_PAGE_BUTTON_OPTIONS__={customStyles:{},enabledActions:["copy","view","chatgpt","claude","perplexity","gemini"],generateMarkdownRoutes:!1,markdownUrl:!0,placement:"auto",mcpServer:null,id:"default"}</script><link rel="stylesheet" href="/polymesh-documentation-site/assets/css/styles.1f85c761.css">
-<script src="/polymesh-documentation-site/assets/js/runtime~main.bff944cb.js" defer="defer"></script>
-<script src="/polymesh-documentation-site/assets/js/main.3dff324a.js" defer="defer"></script>
+<script src="/polymesh-documentation-site/assets/js/runtime~main.c4f76ec9.js" defer="defer"></script>
+<script src="/polymesh-documentation-site/assets/js/main.71f8f092.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -72,6 +72,7 @@
 </li>
 </ol>
 <p>The proof also uses accumulator membership to hide which specific asset type is being transferred, maintaining unlinkability while still verifying regulatory compliance.</p>
+<p><strong>Limits:</strong> A settlement can have at most 10 legs (<code>SettlementTooManyLegs</code>), and creating a settlement for a <a class="" href="/polymesh-documentation-site/confidential-assets/compliance-and-regulation/#freezing-a-confidential-asset">frozen asset</a> fails with <code>AssetIsFrozen</code>.</p>
 <p><strong>Chain Recording:</strong> Upon validation, the chain assigns a unique settlement identifier and records it in a pending state. Importantly, no balances are deducted yet—the sender&#x27;s funds remain spendable until they explicitly affirm the settlement. The settlement remains &quot;in transit&quot; awaiting affirmations from required parties (sender, receiver, and mediator if applicable), enabling asynchronous participation where parties need not be online simultaneously.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="find-and-decrypt-a-settlement">Find and decrypt a settlement<a href="#find-and-decrypt-a-settlement" class="hash-link" aria-label="Direct link to Find and decrypt a settlement" title="Direct link to Find and decrypt a settlement" translate="no">​</a></h2>
 <p>All parties to a settlement (sender, receiver, mediator, auditor) must first discover the settlement and decrypt the relevant leg details to verify their involvement and inspect the transaction terms before taking action.</p>
@@ -105,6 +106,7 @@
 <li class="">Proof service produces a <strong>sender affirmation proof</strong> that: (a) spends the old state, (b) debits amount, (c) emits a nullifier, (d) increments counter.</li>
 <li class="">Submit the <code>senderAffirmation</code> transaction to persist the updated state (new commitment/index).</li>
 </ul>
+<p>A leg with a zero amount can also be affirmed. The balance is unchanged, but the account state moves to a fresh commitment, which is a way to refresh an account commitment without a transfer.</p>
 <p>In the underlying construction, the sender proves membership of their old committed state in the accumulator, reveals a nullifier for the old state, and posts a new commitment reflecting the update.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="receiver-affirmation">Receiver affirmation<a href="#receiver-affirmation" class="hash-link" aria-label="Direct link to Receiver affirmation" title="Direct link to Receiver affirmation" translate="no">​</a></h2>
 <p>After discovering and decrypting the settlement (see <a href="#find-and-decrypt-a-settlement" class="">Find and decrypt a settlement</a>), the receiver verifies the leg details and decides whether to affirm (accept) or reject the incoming transfer.</p>
@@ -161,6 +163,8 @@
 <li class=""><strong>Pending finalizations:</strong> Returns how many post-execution steps (claims or counter updates) remain before finalization.</li>
 </ul>
 <p>These queries enable UIs and services to track lifecycle progression without revealing confidential values.</p>
+<p>To follow account state rather than settlements, index the <code>AccountStateUpdated</code> and <code>FeeAccountStateUpdated</code> events. Each one is emitted for every new leaf in the account or fee-account curve tree, with the leaf index, the new commitment and an <code>update_action</code> that names the operation (registration, mint, sender or receiver affirmation, counter update, claim, revert, instant affirmation, fee top-up or fee payment). Actions that consume an earlier state include its nullifier. They replace the deprecated <code>AccountStateLeafInserted</code> and <code>FeeAccountStateLeafInserted</code> events, which are still emitted.</p>
+<div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 14 16"><path fill-rule="evenodd" d="M6.3 5.69a.942.942 0 0 1-.28-.7c0-.28.09-.52.28-.7.19-.18.42-.28.7-.28.28 0 .52.09.7.28.18.19.28.42.28.7 0 .28-.09.52-.28.7a1 1 0 0 1-.7.3c-.28 0-.52-.11-.7-.3zM8 7.99c-.02-.25-.11-.48-.31-.69-.2-.19-.42-.3-.69-.31H6c-.27.02-.48.13-.69.31-.2.2-.3.44-.31.69h1v3c.02.27.11.5.31.69.2.2.42.31.69.31h1c.27 0 .48-.11.69-.31.2-.19.3-.42.31-.69H8V7.98v.01zM7 2.3c-3.14 0-5.7 2.54-5.7 5.68 0 3.14 2.56 5.7 5.7 5.7s5.7-2.55 5.7-5.7c0-3.15-2.56-5.69-5.7-5.69v.01zM7 .98c3.86 0 7 3.14 7 7s-3.14 7-7 7-7-3.12-7-7 3.14-7 7-7z"></path></svg></span>Finalized settlements are pruned</div><div class="admonitionContent_BuS1"><p>Once a settlement is finalized only its <code>Finalized</code> status is kept, permanently, so the settlement proof cannot be replayed. Its encrypted legs, memo, affirmation status and counters are removed. Read or store anything you need before finalization. Rejected settlements are also finalized and pruned once their pending steps (such as sender reverts) are complete.</p></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="batchability-and-multi-party-transactions-mpt">Batchability and Multi-Party Transactions (MPT)<a href="#batchability-and-multi-party-transactions-mpt" class="hash-link" aria-label="Direct link to Batchability and Multi-Party Transactions (MPT)" title="Direct link to Batchability and Multi-Party Transactions (MPT)" translate="no">​</a></h2>
 <p>Polymesh Confidential Assets (PCA) support batching multiple proof operations into a single transaction for efficiency. Most operations require an accumulator membership proof (the heaviest part of ZKP computation), so combining related actions reduces transaction count and proving work while preserving confidentiality.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="supported-batching-patterns">Supported batching patterns<a href="#supported-batching-patterns" class="hash-link" aria-label="Direct link to Supported batching patterns" title="Direct link to Supported batching patterns" translate="no">​</a></h3>
@@ -173,7 +177,7 @@
 </ul>
 </li>
 <li class="">
-<p><strong>Multi-party affirmations (one receiver   ← many senders):</strong></p>
+<p><strong>Multi-party affirmations (one receiver ← many senders):</strong></p>
 <ul>
 <li class="">A receiver scans for pending legs addressed to them and affirms several in one transaction.</li>
 <li class="">The proof demonstrates they can decrypt each selected leg and that the credited amount equals the sum of affirmed values.</li>
@@ -229,6 +233,13 @@
 <ul>
 <li class="">Batching multiple finalized references into one update creates ephemeral linkability between the referenced items (observers can tell those references were processed together in one account update, but amounts and identities remain hidden).</li>
 <li class="">If maximum privacy is required, perform updates sequentially; if cost and simplicity are the priority, batch them.</li>
+</ul>
+</li>
+<li class="">
+<p><strong>Batches are bound to their submitter:</strong></p>
+<ul>
+<li class="">Every proof submitted through <code>batchedSettlement</code>, <code>submitBatchedProofs</code> or <code>executeInstantSettlement</code>, including nested settlement, instant-settlement and affirmation proofs, must be generated with a context derived from the account that will sign the transaction: the SCALE encoding of <code>(b&quot;polymesh/dart/submission/v1&quot;, 2u8, signer_account_id)</code>, available in Rust as <code>pallet_confidential_assets::non_relayer_batch_proof_context</code>. Proofs built without it fail with <code>InvalidProof</code>.</li>
+<li class="">Another account therefore cannot submit your batch, or lift a proof out of it and submit it on its own. Relayer batches are bound to the fee payment instead (see <a class="" href="/polymesh-documentation-site/confidential-assets/anonymous-fees/#relayer-submission-rules">Anonymous Fees</a>). Direct, non-batched calls such as <code>createSettlement</code> or <code>senderAffirmation</code> use no context.</li>
 </ul>
 </li>
 <li class="">

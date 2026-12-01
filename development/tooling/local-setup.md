@@ -46,10 +46,12 @@ The `envs/` directory holds presets that pin the Docker image versions and ports
 
 | Preset          | Chain image                           | Purpose                                                                                                                    |
 | --------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `envs/8.0`      | `polymesh:8.0.2-testnet-debian`       | Pinned chain v8 release. **Recommended starting point** — includes the optional EVM variables.                             |
+| `envs/8.2`      | `polymesh:8.2.1-testnet-debian`       | Pinned to the current Mainnet release, chain v8.2.1. **Recommended starting point**. Includes the optional EVM variables.  |
+| `envs/8.1`      | `polymesh:8.1.3-testnet-debian`       | Pinned to the previous release, chain v8.1.3.                                                                              |
+| `envs/8.0`      | `polymesh:8.0.2-testnet-debian`       | Pinned to chain v8.0.2, the first v8 release.                                                                              |
 | `envs/latest`   | `polymesh:latest-testnet-debian`      | Floating `latest` tags for the newest builds. Used as the default by the helper scripts.                                   |
 | `envs/7.2`      | `polymesh-arm64:7.2.0-testnet-debian` | Legacy non-EVM preset. Chain v7.2 has no `pallet-revive`, so EVM variables are omitted.                                    |
-| `envs/local`    | `polymesh:8.0.2-testnet-debian`       | Like `envs/8.0`, but expects a locally built `polymesh-rest-api:local` image.                                              |
+| `envs/local`    | `polymesh:8.2.1-testnet-debian`       | Like `envs/8.2`, but expects a locally built `polymesh-rest-api:local` image.                                              |
 | `envs/template` | —                                     | Full reference of every supported variable, including all optional EVM/Blockscout settings. Also linked as `.env.example`. |
 
 ### 3.3 Start the environment
@@ -59,13 +61,13 @@ The repository ships helper scripts that wrap `docker compose` and wait for init
 **Default mode (no EVM tooling):**
 
 ```bash
-./scripts/start-env.sh --env-file envs/8.0
+./scripts/start-env.sh --env-file envs/8.2
 ```
 
 **With EVM tooling (Ethereum JSON-RPC and Blockscout):**
 
 ```bash
-./scripts/start-env.sh --env-file envs/8.0 --profile evm
+./scripts/start-env.sh --env-file envs/8.2 --profile evm
 ```
 
 `start-env.sh` starts the services detached and then blocks until the `environment-ready` container reports the environment is fully initialised, so you can use it directly in scripts and CI.
@@ -86,7 +88,7 @@ Useful flags:
 Copy your chosen preset to `.env` and run Compose yourself:
 
 ```bash
-cp envs/8.0 .env
+cp envs/8.2 .env
 docker compose up -d                  # default mode
 docker compose --profile evm up -d    # with EVM tooling
 ```
@@ -94,7 +96,7 @@ docker compose --profile evm up -d    # with EVM tooling
 Alternatively, point Compose at the preset without copying it:
 
 ```bash
-docker compose --env-file=envs/8.0 --profile evm up -d
+docker compose --env-file=envs/8.2 --profile evm up -d
 ```
 
 Note that the EVM services are gated behind the `evm` Compose profile, so **`--profile evm` must be repeated on every command that targets them**, including `down`, `logs`, and `ps`. The helper scripts handle this for you.
@@ -108,11 +110,11 @@ The first time you run this, Docker downloads the necessary images, which may ta
 `start-env.sh` already blocks until the environment is ready, so if you used it you can skip ahead. To watch the initialisation as it happens — or if you started the stack with plain Compose — the `environment-ready` service logs tell you when it's fully operational:
 
 ```bash
-docker compose --env-file envs/8.0 logs -f environment-ready
+docker compose --env-file envs/8.2 logs -f environment-ready
 ```
 
 :::note Every `docker compose` command needs the env file
-The image names in `compose.yaml` come from variables in the env file, so any Compose command (`logs`, `ps`, `down`, …) fails with `has neither an image nor a build context specified` unless it can find them. Either pass `--env-file envs/8.0` every time, or copy the preset once with `cp envs/8.0 .env` and drop the flag. The examples below assume you've done one or the other.
+The image names in `compose.yaml` come from variables in the env file, so any Compose command (`logs`, `ps`, `down`, …) fails with `has neither an image nor a build context specified` unless it can find them. Either pass `--env-file envs/8.2` every time, or copy the preset once with `cp envs/8.2 .env` and drop the flag. The examples below assume you've done one or the other.
 :::
 
 The environment performs several initialisation steps on the first run — Vault init and unseal, then on-chain account and identity creation. Wait for a message like this:
@@ -710,13 +712,13 @@ Unlike a plain `docker compose down`, `stop-env.sh` removes the named volumes (c
 **Stop and reset to a clean state** (the default):
 
 ```bash
-./scripts/stop-env.sh --env-file envs/8.0
+./scripts/stop-env.sh --env-file envs/8.2
 ```
 
 **Stop but keep the data** for the next start:
 
 ```bash
-./scripts/stop-env.sh --env-file envs/8.0 --keep-volumes
+./scripts/stop-env.sh --env-file envs/8.2 --keep-volumes
 ```
 
 <details>

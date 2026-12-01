@@ -8,8 +8,8 @@
 
 
 <script>window.__COPY_PAGE_BUTTON_OPTIONS__={customStyles:{},enabledActions:["copy","view","chatgpt","claude","perplexity","gemini"],generateMarkdownRoutes:!1,markdownUrl:!0,placement:"auto",mcpServer:null,id:"default"}</script><link rel="stylesheet" href="/polymesh-documentation-site/assets/css/styles.1f85c761.css">
-<script src="/polymesh-documentation-site/assets/js/runtime~main.bff944cb.js" defer="defer"></script>
-<script src="/polymesh-documentation-site/assets/js/main.3dff324a.js" defer="defer"></script>
+<script src="/polymesh-documentation-site/assets/js/runtime~main.c4f76ec9.js" defer="defer"></script>
+<script src="/polymesh-documentation-site/assets/js/main.71f8f092.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -64,6 +64,7 @@
 <p>When selecting signing keys for a multisig consider the following requirements:</p>
 <ul>
 <li class="">Signing keys cannot be linked to other identities or multisigs</li>
+<li class="">A signer list cannot contain the same key twice. <code>create_multisig</code>, <code>add_multisig_signers</code> and <code>add_multisig_signers_via_admin</code> fail with <code>multisig::DuplicateSigners</code> if it does</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="administration">Administration<a href="#administration" class="hash-link" aria-label="Direct link to Administration" title="Direct link to Administration" translate="no">​</a></h3>
 <p>A multisig can optionally have an admin identity that can unilaterally manage its configuration. An admin identity can be added by creating a multisig proposal with a call of <code>multisig::add_admin</code>. The admin identity&#x27;s <strong>primary key</strong> can then:</p>
@@ -83,6 +84,7 @@
 <li class="">Remove existing signers via <code>multisig::remove_multisig_signers</code></li>
 </ul>
 <div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 14 16"><path fill-rule="evenodd" d="M6.3 5.69a.942.942 0 0 1-.28-.7c0-.28.09-.52.28-.7.19-.18.42-.28.7-.28.28 0 .52.09.7.28.18.19.28.42.28.7 0 .28-.09.52-.28.7a1 1 0 0 1-.7.3c-.28 0-.52-.11-.7-.3zM8 7.99c-.02-.25-.11-.48-.31-.69-.2-.19-.42-.3-.69-.31H6c-.27.02-.48.13-.69.31-.2.2-.3.44-.31.69h1v3c.02.27.11.5.31.69.2.2.42.31.69.31h1c.27 0 .48-.11.69-.31.2-.19.3-.42.31-.69H8V7.98v.01zM7 2.3c-3.14 0-5.7 2.54-5.7 5.68 0 3.14 2.56 5.7 5.7 5.7s5.7-2.55 5.7-5.7c0-3.15-2.56-5.69-5.7-5.69v.01zM7 .98c3.86 0 7 3.14 7 7s-3.14 7-7 7-7-3.12-7-7 3.14-7 7-7z"></path></svg></span>note</div><div class="admonitionContent_BuS1"><p>You cannot remove signers if it would cause the total number of signers to fall below the required number of approvals</p></div></div>
+<p>Removing a signer also invalidates every authorization that was pending for that key, so an outstanding invitation cannot be used to rejoin. Issue a new authorization if the key should be added back.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="changing-required-signatures">Changing Required Signatures<a href="#changing-required-signatures" class="hash-link" aria-label="Direct link to Changing Required Signatures" title="Direct link to Changing Required Signatures" translate="no">​</a></h4>
 <ul>
 <li class="">Modify the number of required signatures via <code>multisig::change_sigs_required</code></li>

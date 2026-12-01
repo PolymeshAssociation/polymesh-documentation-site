@@ -8,8 +8,8 @@
 
 
 <script>window.__COPY_PAGE_BUTTON_OPTIONS__={customStyles:{},enabledActions:["copy","view","chatgpt","claude","perplexity","gemini"],generateMarkdownRoutes:!1,markdownUrl:!0,placement:"auto",mcpServer:null,id:"default"}</script><link rel="stylesheet" href="/polymesh-documentation-site/assets/css/styles.1f85c761.css">
-<script src="/polymesh-documentation-site/assets/js/runtime~main.bff944cb.js" defer="defer"></script>
-<script src="/polymesh-documentation-site/assets/js/main.3dff324a.js" defer="defer"></script>
+<script src="/polymesh-documentation-site/assets/js/runtime~main.c4f76ec9.js" defer="defer"></script>
+<script src="/polymesh-documentation-site/assets/js/main.71f8f092.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -134,7 +134,7 @@
 <p>An instruction contains:</p>
 <ul>
 <li class=""><strong>Settlement type</strong>: Determines execution behavior (SettleOnAffirmation, SettleOnBlock, etc.)</li>
-<li class=""><strong>One or more legs</strong>: The actual asset transfers to be executed</li>
+<li class=""><strong>One or more legs</strong>: The actual asset transfers to be executed. An instruction with no legs is rejected with <code>settlement::InstructionHasNoLegs</code></li>
 <li class=""><strong>Optional venue</strong>: Organizational grouping and signatory control for off-chain legs (see <a class="" href="/polymesh-documentation-site/settlement/venues/">Settlement Venues</a>)</li>
 <li class=""><strong>Optional mediators</strong>: Third-party validation entities (see <a class="" href="/polymesh-documentation-site/settlement/mediators/">Settlement Mediators</a>)</li>
 <li class=""><strong>Optional dates</strong>: Trade date and value date metadata</li>

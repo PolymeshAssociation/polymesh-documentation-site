@@ -8,8 +8,8 @@
 
 
 <script>window.__COPY_PAGE_BUTTON_OPTIONS__={customStyles:{},enabledActions:["copy","view","chatgpt","claude","perplexity","gemini"],generateMarkdownRoutes:!1,markdownUrl:!0,placement:"auto",mcpServer:null,id:"default"}</script><link rel="stylesheet" href="/polymesh-documentation-site/assets/css/styles.1f85c761.css">
-<script src="/polymesh-documentation-site/assets/js/runtime~main.bff944cb.js" defer="defer"></script>
-<script src="/polymesh-documentation-site/assets/js/main.3dff324a.js" defer="defer"></script>
+<script src="/polymesh-documentation-site/assets/js/runtime~main.c4f76ec9.js" defer="defer"></script>
+<script src="/polymesh-documentation-site/assets/js/main.71f8f092.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -105,6 +105,7 @@
 <p>An agent can remove themselves from an asset using the <code>externalAgents::abdicate</code> extrinsic. The last <code>Full</code> agent cannot abdicate until another <code>Full</code> agent is added.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="5-removal">5. Removal<a href="#5-removal" class="hash-link" aria-label="Direct link to 5. Removal" title="Direct link to 5. Removal" translate="no">​</a></h3>
 <p>An authorized agent can remove another agent using the <code>externalAgents::remove_agent</code> extrinsic. The last <code>Full</code> agent cannot be removed.</p>
+<p>A removed agent (whether removed or abdicated) cannot be re-added with a <code>BecomeAgent</code> authorization issued before the removal; accepting one fails with <code>externalAgents::StaleAuthorization</code>. Send a new invitation instead.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="default-permissions">Default Permissions<a href="#default-permissions" class="hash-link" aria-label="Direct link to Default Permissions" title="Direct link to Default Permissions" translate="no">​</a></h2>
 <p>When an Identity creates an asset, that Identity is automatically assigned to the <code>Full</code> permission group for that asset as an agent.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="ownership-transfer-considerations">Ownership Transfer Considerations<a href="#ownership-transfer-considerations" class="hash-link" aria-label="Direct link to Ownership Transfer Considerations" title="Direct link to Ownership Transfer Considerations" translate="no">​</a></h2>
