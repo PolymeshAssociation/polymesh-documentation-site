@@ -20,7 +20,7 @@ What you can do here:
 
 - A Polymesh DID and signing key to submit transactions
 - A proof service (e.g., WASM library or remote prover) with your confidential account and encryption keys loaded
-- Auditor and/or mediator encryption keys if the asset requires compliance participants
+- The auditor encryption keys and mediator accounts the asset will use (at least one of either)
 - The claims governance requires for each role: the `AssetCreator` claim on the issuer's DID, the `Auditor` claim on each auditor key's DID, and the `Mediator` (or, if none is set, `Auditor`) claim on each mediator's DID. See [Role gating](/confidential-assets/compliance-and-regulation#role-gating)
 
 ## 1) Create a confidential asset
@@ -28,14 +28,15 @@ What you can do here:
 Define the asset and its compliance configuration, then publish it on-chain.
 
 - Capture asset details (name, symbol, decimals, optional metadata).
-- Assign compliance participants: auditors for retrospective visibility and/or mediators for prospective control; provide their encryption public keys. (A minimum of one is required)
-- Request the proof service to build the creation proof and submit `createAsset`.
+- Assign compliance participants: auditors for retrospective visibility and/or mediators for prospective control. Each auditor is an encryption public key. Each mediator is a registered confidential account (its account public key) paired with an encryption public key.
+- An asset needs at least one auditor or mediator (`NoAuditorsOrMediators`) and can have at most two in total, counting auditors and mediators together. The valid combinations are one or two auditors, one or two mediators, or one of each; anything larger fails with `AssetStateInvalid`.
+- Submit `createAsset` with the name, symbol, decimals, mediators, auditors and optional data. No proof is needed.
 - On success, the chain emits `AssetCreated` with the new asset ID and records the issuer → asset → compliance keys mapping for future lookups.
 
 Outcomes:
 
 - Asset exists on-chain with its compliance hooks baked in.
-- Regulatory metadata is visible (who the issuer is and which auditor/mediator keys apply) without revealing any balances or future transactions.
+- The asset's details are public: the issuer's identity, the name, symbol, decimals and data, and the auditor and mediator keys. No balances or future transactions are revealed.
 
 ## 2) Register your account for the asset
 
@@ -43,7 +44,7 @@ Confidential accounts are asset-specific: the same key can register many assets,
 
 - Prerequisites: your confidential account is registered on-chain and confidential account keys are available to the proof service.
 - Generate a **register-account-asset proof** that proves ownership of the account keys and initializes a zero balance for the chosen asset.
-- Submit `registerAccountAssets` with the proof; cache the returned state commitment and leaf path locally.
+- Submit `registerAccountAssets` with the proof. The call returns nothing; read the new leaf index and commitment from the `AccountStateUpdated` event, build the leaf path from the account curve tree, and cache both locally.
 
 Outcomes:
 
@@ -60,15 +61,15 @@ Minting increases supply for the issuer while keeping prior balances confidentia
 
 Outcomes:
 
-- Public total supply increases; the issuer's new confidential balance is committed on-chain, and the spent state is prevented from reuse via its nullifier.
-- The old balance remains hidden; only the new commitment and proof validity are public.
+- Minting is public: the `AssetMinted` event publishes the asset, the minted amount, the new total supply and the issuer's confidential account public key.
+- The issuer's new confidential balance is committed on-chain, and the spent state is prevented from reuse via its nullifier. The issuer's balance before the mint stays hidden.
 
 ## 4) Update auditor and mediator keys (issuer only)
 
 The issuer can replace an asset's auditor and mediator key sets with `updateAssetKeys`. The same registration and role-claim checks as asset creation apply. The asset's leaf is rewritten and `AssetStateLeafUpdated` is emitted.
 
 - Settlements created before the update keep the keys they were created with.
-- Proofs built against an older asset root stay valid until that root is older than 24 hours.
+- A settlement leg that reveals its asset is checked against the asset's current keys.
 
 ## 5) Freeze the asset (issuer or governance)
 

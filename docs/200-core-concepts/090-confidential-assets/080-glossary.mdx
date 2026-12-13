@@ -76,7 +76,7 @@ The party that creates a settlement and publishes the encrypted legs and a settl
 
 ### Affirmation
 
-An explicit accept/reject decision recorded on-chain by a counterparty (sender/receiver) or by a mediator when required.
+An explicit decision recorded on-chain: the sender and receiver affirm their leg, and a mediator, when required, affirms or rejects it. A sender or receiver can revert an affirmation before the settlement executes.
 
 In the implementation you'll see proof types like `SenderAffirmationProof`, `ReceiverAffirmationProof`, and `MediatorAffirmationProof`.
 
