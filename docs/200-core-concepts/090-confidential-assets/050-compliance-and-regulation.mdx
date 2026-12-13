@@ -41,11 +41,13 @@ Governance (Root) can require a claim before an identity takes one of three role
 
 The roles are configured per network:
 
-| Network            | Roles                                                                                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Mainnet            | Closed until governance configures them. The default requirement is the claim `KnowYourCustomer` scoped to `Custom("DART:<Role>")`, with no trusted issuers. |
-| Testnet            | Open. Governance removes the requirements, so anyone can create assets and act as an auditor or mediator for experimentation.                                |
-| Development chains | Gated by the default claim, trusting the first Governance Council member as the issuer.                                                                      |
+| Network            | Roles                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mainnet            | Gated by the default claim, `KnowYourCustomer` scoped to `Custom("DART:<Role>")`, trusting the identity `0x0500000000000000000000000000000000000000000000000000000000000000` as the issuer. |
+| Testnet            | Open. Governance removes the requirements, so anyone can create assets and act as an auditor or mediator for experimentation.                                                               |
+| Development chains | Gated by the default claim, trusting the first Governance Council member as the issuer.                                                                                                     |
+
+To get a role on each network, see [Role Access by Network](/confidential-assets/role-access).
 
 ### Shared auditor and mediator keys
 
