@@ -11,14 +11,14 @@ tags:
 ---
 
 :::info Last updated
-26 November 2026. We update this page whenever a stage or target changes.
+13 December 2026. We update this page whenever a stage or target changes.
 :::
 
 ## Summary
 
 - **No quantum computer today can break the cryptography Polymesh uses.** Estimates of when one might exist vary, and recent research has brought them earlier. We are preparing now so that Polymesh can move well before it matters.
 - **We are adopting post-quantum cryptography in stages.** Each stage has an indicative target date and clear criteria for moving forward. Several steps build on NIST's post-quantum standards and on the Polkadot SDK's post-quantum upgrades, which we adopt as they are released, so each stage completes when its criteria are met and the dates may move.
-- **Post-quantum signing keys come first, as an option.** Users who want post-quantum account keys can opt in early. Node operator keys, finality and networking follow the Polkadot SDK, on which Polymesh is built.
+- **Post-quantum signing keys come first, as an option.** Users who want post-quantum account keys can opt in early, including holders who sign with EVM keys today. Node operator keys, finality and networking follow the Polkadot SDK, on which Polymesh is built.
 - **Confidential Assets need their own work, and it is under way.** We have built a proof of concept that replaces each elliptic-curve component of Confidential Assets with a post-quantum one. The post-quantum protocol removes the "harvest now, decrypt later" risk.
 - **Integrators don't need to do anything today.** Existing keys and signatures will keep working throughout the transition.
 
@@ -42,13 +42,15 @@ Quantum computers mainly threaten **public-key** cryptography: signatures, key e
 
 ## What needs to change
 
-| Area                                        | Today                                                            | Post-quantum direction                                                                                             |
-| ------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Account and identity keys                   | Ed25519, SR25519, ECDSA signatures                               | ML-DSA keys added alongside existing ones, then FN-DSA once final; existing keys can rotate to them                |
-| Node operator keys and finality             | Elliptic-curve session keys                                      | ML-DSA, following the Polkadot SDK                                                                                 |
-| Block production randomness                 | Elliptic-curve VRF (BABE)                                        | Hash-based randomness, following the Polkadot SDK                                                                  |
-| Network transport                           | Elliptic-curve key exchange                                      | Hybrid key exchange, combining elliptic-curve key exchange with ML-KEM, following the Polkadot SDK                 |
-| [Confidential Assets](/confidential-assets) | Elliptic-curve encryption, commitments and zero-knowledge proofs | ML-KEM encryption, ML-DSA authorization and post-quantum zero-knowledge proofs (see [below](#confidential-assets)) |
+| Area                                                                 | Today                                                            | Post-quantum direction                                                                                                    |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Account and identity keys                                            | Ed25519, SR25519, ECDSA signatures                               | ML-DSA keys added alongside existing ones, then FN-DSA once final; existing keys can rotate to them                       |
+| [EVM keys](#evm-keys-and-smart-contracts)                            | secp256k1 ECDSA, as used by MetaMask and other Ethereum wallets  | Rotate to post-quantum account keys through the identity; a post-quantum EVM scheme follows Ethereum and the Polkadot SDK |
+| [Signature checks in smart contracts](#evm-keys-and-smart-contracts) | `ecrecover` (secp256k1) and `P256VERIFY` (P-256) precompiles     | Post-quantum verification precompiles as standards emerge                                                                 |
+| Node operator keys and finality                                      | Elliptic-curve session keys                                      | ML-DSA, following the Polkadot SDK                                                                                        |
+| Block production randomness                                          | Elliptic-curve VRF (BABE)                                        | Hash-based randomness, following the Polkadot SDK                                                                         |
+| Network transport                                                    | Elliptic-curve key exchange                                      | Hybrid key exchange, combining elliptic-curve key exchange with ML-KEM, following the Polkadot SDK                        |
+| [Confidential Assets](/confidential-assets)                          | Elliptic-curve encryption, commitments and zero-knowledge proofs | ML-KEM encryption, ML-DSA authorization and post-quantum zero-knowledge proofs (see [below](#confidential-assets))        |
 
 ## Base layer
 
@@ -63,6 +65,21 @@ Polymesh's identity model makes key migration simpler. A Polymesh identity is no
 - **POLYX** stays with the key that holds it. The old key can still transfer it, so holders should move it to the new key rather than leave it on a key that could one day be forged.
 
 A key rotation is authorized by the current, classical key, so it is only safe while that key cannot be forged. This is why post-quantum keys will be available well before a quantum computer is expected to exist.
+
+## EVM keys and smart contracts
+
+Polymesh's EVM layer is the Polkadot SDK's [`pallet-revive`](/development/smart-contracts). An EVM key is the same secp256k1 ECDSA key that MetaMask, hardware wallets and Ethereum signing services hold, and it can [sign any Polymesh transaction](/development/smart-contracts/runtime-calls). It therefore carries the same future forgery risk as other elliptic-curve keys.
+
+**There is no post-quantum EVM signature scheme yet.** Ethereum wallets still sign with secp256k1 only, and neither Ethereum nor the Polkadot SDK has settled on a post-quantum replacement. We will align with them rather than introduce a scheme that only Polymesh supports.
+
+**Holders who use EVM keys don't have to wait for one.** An account controlled by an EVM key is linked to a Polymesh identity like any other account, as a primary or secondary key. When post-quantum account keys are available, holders can add one to their identity and retire the EVM key, as described [above](#base-layer):
+
+- **Assets in the identity's portfolios** stay where they are.
+- **Assets and POLYX held directly by the EVM key's account** must be moved to the new key first.
+
+EVM keys keep working throughout the transition. We will not retire them before Ethereum wallets offer a post-quantum alternative.
+
+**Smart contracts that check signatures inherit elliptic-curve risk.** `pallet-revive` provides the standard Ethereum precompiles, including `ecrecover` for secp256k1 and `P256VERIFY` at `0x100` for P-256 ([EIP-7951](https://eips.ethereum.org/EIPS/eip-7951)), used for passkeys and secure enclaves. Both are elliptic-curve schemes. Contracts that rely on them to authorize actions, such as permits, multisig wallets or passkey accounts, should be able to change how they verify signatures. We will add post-quantum verification precompiles as standards for them emerge.
 
 ## Confidential Assets
 
@@ -83,10 +100,14 @@ We have built a proof of concept that replaces each elliptic-curve component wit
 
 ## Stages
 
-The three areas move independently. Confidential Assets and user signing keys are led by Polymesh; node and network keys follow the Polkadot SDK.
+The areas move independently. Confidential Assets and user signing keys are led by Polymesh; node and network keys follow the Polkadot SDK, and EVM keys follow Ethereum and the Polkadot SDK.
 
 ```mermaid
 flowchart LR
+  subgraph EK["EVM keys"]
+    direction LR
+    E1["Follow Ethereum and<br/>the Polkadot SDK<br/><b>Monitoring</b><br/>Ongoing"]
+  end
   subgraph NK["Node and network keys"]
     direction LR
     N1["Follow the<br/>Polkadot SDK<br/><b>Monitoring</b><br/>Ongoing"]
@@ -110,8 +131,9 @@ flowchart LR
 | Confidential Assets   | Post-quantum Confidential Assets on Testnet | Planned     | End 2027    | The full protocol is implemented and independently audited                                                                                  |
 | Confidential Assets   | Mainnet, with one-way migration             | Planned     | Mid 2028    | Testnet validation is complete and integrators are ready                                                                                    |
 | Node and network keys | Follow the Polkadot SDK                     | Monitoring  | Ongoing     | Post-quantum support is available in the Polkadot SDK                                                                                       |
+| EVM keys              | Follow Ethereum and the Polkadot SDK        | Monitoring  | Ongoing     | A post-quantum scheme is agreed for Ethereum wallets or `pallet-revive`                                                                     |
 
-\* Target dates are indicative and subject to change without notice. They reflect our current planning and are not a commitment. Node and network key timing depends on the Polkadot SDK and on standards bodies, and moves with them. We will update this page whenever a stage or target changes.
+\* Target dates are indicative and subject to change without notice. They reflect our current planning and are not a commitment. Node, network and EVM key timing depends on the Polkadot SDK, the Ethereum ecosystem and standards bodies, and moves with them. We will update this page whenever a stage or target changes.
 
 ## Trade-offs
 
@@ -132,7 +154,8 @@ No action is required today. To make the transition easy when it comes:
 
 - **Don't hard-code key or signature sizes.** Post-quantum keys and signatures are much larger than today's 32- or 33-byte public keys and 64- or 65-byte signatures.
 - **Keep signing behind an abstraction** so you can add a new key type without reworking your integration.
-- **Make sure you can rotate keys.** Confirm that your custody setup can rotate primary keys and add secondary keys on your identities.
+- **Make sure you can rotate keys.** Confirm that your custody setup can rotate primary keys and add secondary keys on your identities. This applies to EVM keys too.
+- **Keep contract signature checks replaceable.** Don't make `ecrecover` or `P256VERIFY` the only way a long-lived contract can authorize actions.
 - **Watch this page** and the [changelogs](/development/changelogs) for new key types as they reach Testnet.
 
 ## Further reading
