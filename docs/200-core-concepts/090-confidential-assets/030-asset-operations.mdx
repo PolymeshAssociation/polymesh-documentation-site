@@ -70,6 +70,7 @@ The issuer can replace an asset's auditor and mediator key sets with `updateAsse
 
 - Settlements created before the update keep the keys they were created with.
 - A settlement leg that reveals its asset is checked against the asset's current keys.
+- A settlement leg that hides its asset is proven against an asset root, so a proof built on a root from before the update stays valid until that root expires, up to 24 hours later.
 
 ## 5) Freeze the asset (issuer or governance)
 
