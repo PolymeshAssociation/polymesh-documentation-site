@@ -171,7 +171,7 @@ sequenceDiagram
 
 A settlement is created by defining the transaction legs (sender, receiver, asset type, and value) and generating proofs that ensure both cryptographic validity and regulatory compliance. The creator (who may be a separate entity from the sender or receiver) publishes:
 
-1. **Encrypted leg data** — Encrypted for multiple parties: the sender, receiver, and any designated auditors/mediators retrieved from the on-chain regulatory list. This enables selective visibility for compliance oversight without revealing details to the public.
+1. **Encrypted leg data** — Encrypted for multiple parties: the sender, receiver, and any designated auditors/mediators retrieved from the on-chain regulatory list. This enables selective visibility for compliance oversight without revealing details to the public. The leg holds one entry per auditor/mediator encryption key and one per mediator, so the number of entries is public even when the asset is hidden (see [What a hidden leg still shows](/confidential-assets#what-a-hidden-leg-still-shows)).
 
 2. **Zero-Knowledge Settlement Proof** — A non-interactive zero-knowledge proof (NIZK) demonstrating:
    - **Ciphertext well-formedness:** All encrypted values (identities, amounts, asset types) are correctly constructed.

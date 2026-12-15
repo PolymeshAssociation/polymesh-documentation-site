@@ -21,9 +21,9 @@ Polymesh Confidential Assets are designed for regulated assets. Instead of treat
 Notes:
 
 - **Asset-specific:** Auditors/mediators are designated per asset type.
-- **Public keys:** Each asset's auditor and mediator keys are published on-chain (in the `AssetCreated` and `AssetUpdated` events and in chain storage), and each key is mapped to the identity that registered it. Mediator decisions are public events. In a leg that hides its asset, observers cannot tell which auditor or mediator keys were used.
+- **Public keys:** Each asset's auditor and mediator keys are published on-chain (in the `AssetCreated` and `AssetUpdated` events and in chain storage), and each key is mapped to the identity that registered it. Mediator decisions are public events. In a leg that hides its asset, observers cannot tell which auditor or mediator keys were used, but they can count them; see [What a hidden leg still shows](/confidential-assets#what-a-hidden-leg-still-shows).
 - **Scoped visibility:** They decrypt encrypted payloads for the assets they are assigned to.
-- **Key-privacy requirement:** Polymesh publishes an on-chain record mapping asset types to their auditor/mediator keys. If ciphertexts revealed which key was used, an observer could identify the asset type. The protocol therefore requires encryption schemes that hide both the message and which key was used (key-privacy), preventing asset-type leakage while keeping transaction amounts confidential.
+- **Key-privacy requirement:** Polymesh publishes an on-chain record mapping asset types to their auditor/mediator keys. If ciphertexts revealed which key was used, an observer could identify the asset type. The protocol therefore requires encryption schemes that hide both the message and which key was used (key-privacy), preventing asset-type leakage while keeping transaction amounts confidential. It does not hide the number of keys, so a leg's shape still narrows its asset to those with the same number of encryption keys and mediators.
 
 ## Role gating
 
