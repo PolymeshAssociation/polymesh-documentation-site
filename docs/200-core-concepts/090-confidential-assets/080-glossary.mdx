@@ -16,7 +16,7 @@ This glossary defines terms used across the Confidential Assets documentation.
 
 Encrypts settlement payloads (e.g., leg details) so only designated parties can read them.
 
-**Key-privacy is a protocol requirement.** Standard encryption hides the message content but may leak which public key was used. Polymesh publishes an on-chain record mapping each asset type to its designated auditor/mediator keys. If a ciphertext revealed which key was used, an observer could reference this mapping to identify the asset type being transacted. The protocol mandates key-privacy-preserving encryption so that ciphertexts do not leak which auditor key was used, maintaining asset-type confidentiality.
+**Key-privacy is a protocol requirement.** Standard encryption hides the message content but may leak which public key was used. Polymesh publishes an on-chain record mapping each asset type to its designated auditor/mediator keys. If a ciphertext revealed which key was used, an observer could reference this mapping to identify the asset type being transacted. The protocol mandates key-privacy-preserving encryption so that ciphertexts do not leak which auditor key was used, maintaining asset-type confidentiality. Key-privacy hides which keys a leg was encrypted to, not how many: see [What a hidden leg still shows](/confidential-assets#what-a-hidden-leg-still-shows).
 
 ### Commitment Schemes
 
