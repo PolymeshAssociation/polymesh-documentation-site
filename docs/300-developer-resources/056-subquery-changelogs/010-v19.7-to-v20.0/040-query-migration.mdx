@@ -1,6 +1,6 @@
 ---
 title: SubQuery v20.0.0 - Query Migration
-description: Before-and-after GraphQL queries for moving common Polymesh SubQuery lookups from v19.7.1 to v20.0.0 - provenance, POLYX history and balances, identity keys, holdings, NFTs, portfolio movements, events, agents, claims and settlement.
+description: Before-and-after GraphQL queries for moving common Polymesh SubQuery lookups from v19.7.1 to v20.0.0 - provenance, POLYX history and balances, identity keys, holdings, NFTs, portfolio movements, events, agents, claims, settlement, staking rewards, multisig proposals and confidential assets.
 id: subquery-v20-query-migration
 slug: /development/subquery-changelogs/v19.7-to-v20.0/query-migration
 sidebar_label: Query Migration
@@ -504,3 +504,153 @@ query Instruction($id: String!) {
 - An affirmation is one row per holder. It is created `Pending` with the instruction, and a withdrawal sets it back to `Pending`.
 - A rejection doesn't write an affirmation. It sets `Instruction.rejectedBy` and `rejectedBySigner`.
 - An off-chain leg has a null `assetId` and its ticker in `ticker`.
+
+## Staking rewards over a period
+
+`StakingEvent` keeps its `datetime`, so a date range needs no join to the block. The stash is now a relation, so filter on `stashId`:
+
+```graphql title="v19.7.1"
+query StakingRewards($stash: String!, $from: Datetime!, $to: Datetime!) {
+  stakingEvents(
+    filter: {
+      stashAccount: { equalTo: $stash }
+      eventId: { in: [Reward, Rewarded] }
+      datetime: { greaterThanOrEqualTo: $from, lessThan: $to }
+    }
+    orderBy: [DATETIME_ASC]
+    first: 100
+  ) {
+    nodes {
+      amount
+      datetime
+      rewardDestinationAccount
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query StakingRewards($stash: String!, $from: Datetime!, $to: Datetime!) {
+  stakingEvents(
+    filter: {
+      stashId: { equalTo: $stash }
+      eventId: { in: [Reward, Rewarded] }
+      datetime: { greaterThanOrEqualTo: $from, lessThan: $to }
+    }
+    orderBy: [DATETIME_ASC]
+    first: 100
+  ) {
+    nodes {
+      amount
+      datetime
+      rewardDestinationAccountId
+      validatorId
+      eraIndex
+    }
+  }
+}
+```
+
+Filter on `stashId` or `identityId` along with `datetime`. The date is indexed together with each of those, not on its own.
+
+## Open proposals of a multisig
+
+An expired proposal stays `Active`, so compare `expiresAt` with the current time as well as filtering on the status:
+
+```graphql title="v19.7.1"
+query OpenProposals($multisig: String!) {
+  multiSigProposals(
+    filter: { multisigId: { equalTo: $multisig }, status: { equalTo: "Active" } }
+  ) {
+    nodes {
+      proposalId
+      approvalCount
+      params
+      datetime
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query OpenProposals($multisig: String!, $now: Datetime!) {
+  multiSigProposals(
+    filter: {
+      multisigId: { equalTo: $multisig }
+      status: { equalTo: "Active" }
+      or: [{ expiresAt: { isNull: true } }, { expiresAt: { greaterThan: $now } }]
+    }
+    orderBy: [PROPOSAL_ID_ASC]
+  ) {
+    nodes {
+      proposalId
+      approvalCount
+      params
+      expiresAt
+      createdEvent {
+        block {
+          datetime
+        }
+      }
+    }
+  }
+}
+```
+
+Don't `JSON.parse` the `args` of each call in `params`: they are already objects. See [Multisig proposals](./050-data-changes.mdx#multisig-proposals).
+
+## Keys and mediators of a confidential asset
+
+```graphql title="v19.7.1"
+query ConfidentialAssetKeys($confidentialAssetId: String!) {
+  confidentialAsset(id: $confidentialAssetId) {
+    auditors
+    mediators
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query ConfidentialAssetKeys($confidentialAssetId: String!) {
+  confidentialAsset(id: $confidentialAssetId) {
+    encryptionKeys {
+      nodes {
+        encryptionKeyId
+      }
+    }
+    mediators {
+      nodes {
+        accountId
+      }
+    }
+  }
+}
+```
+
+`encryptionKeys` holds the auditors' and the mediators' keys together.
+
+## Confidential account state updates
+
+From chain v8.2.1, each new confidential account state has a row with the action that produced it. Every update except a registration also has the nullifier of the state it replaced. A wallet that lost its local state derives its nullifiers and follows them from one update to the next:
+
+```graphql title="v20.0.0"
+query AccountStateUpdates($prefix: Int!) {
+  confidentialAccountStateUpdates(
+    filter: { nullifierPrefix: { equalTo: $prefix } }
+    orderBy: [ID_ASC]
+  ) {
+    nodes {
+      kind
+      nullifier
+      legId
+      amount
+      leaf {
+        leafIndex
+        value
+      }
+    }
+  }
+}
+```
+
+`nullifierPrefix` is the first two bytes of the nullifier, read as a big-endian integer (0 to 65535). Query by prefix and match the full nullifier on the client. Filtering on `nullifier` directly also works, but shows whoever runs the indexer which updates belong to one account.

@@ -26,7 +26,7 @@ Many columns that held an id as a plain string are now relations. In the generat
 | Removed | Replacement |
 | --- | --- |
 | `createdBlock`, `updatedBlock` | `createdEvent { block { … } }`, `updatedEvent { block { … } }`. Append-only entities have `createdEvent` only. |
-| `datetime`, where an entity copied it | `createdEvent { block { datetime } }` |
+| `datetime`, where an entity copied it | `createdEvent { block { datetime } }`. `StakingEvent` keeps its `datetime`. |
 | `eventIdx`, where an entity copied it | `createdEvent { eventIdx }` |
 | `extrinsicIdx`, where an entity copied it | `createdEvent { extrinsic { extrinsicIdx } }` |
 | `orderBy: CREATED_BLOCK_ID_*` | `orderBy: CREATED_EVENT_ID_*`. Event ids are zero-padded `block/eventIdx`, so they sort chronologically. |
@@ -49,7 +49,8 @@ Every entity that is updated in place now has both `createdEvent` and `updatedEv
 | `AssetPreApproval` | `InstructionAffirmation.isAutomaticallyAffirmed` for what an instruction did. Whether a receiver must affirm is the runtime API `settlementApi.getReceiverAffirmationRequirement(receiver, assetId)`, and a pre-approval alone is the chain storage `asset.preApprovedAsset(did, assetId)`. |
 | `EvmAccountMapping` | `accounts(filter: { evmAddress: { equalTo: $h160 } })`. Whether an address is mapped is the chain storage `revive.originalAccount(h160)`. |
 | `FoundType`, `Debug` | None. Internal entities. |
-| `MediatorKey` (type) | `ConfidentialAsset.keys`, which are `ConfidentialAssetKey` rows by role |
+| `MediatorKey` (type) | `ConfidentialAssetMediator` for the accounts and `ConfidentialAssetEncryptionKey` for the keys. Which key a mediator was paired with is no longer recorded. |
+| `BridgeTx` (type) | The `handle_bridge_tx` call in `MultiSigProposal.params.proposals` |
 
 ## Renamed entities
 
@@ -73,7 +74,7 @@ The collection queries follow: `tickerExternalAgents`, `tickerExternalAgentHisto
 | `NftApproval`, `NftOperatorApproval` | v8 per-token and per-collection NFT approvals |
 | `AssetAllowance` | v8 ERC-20-style spending allowances between accounts |
 | `AssetAgent`, `AssetAgentHistory`, `AssetAgentAction` | Renamed from `TickerExternalAgent*` (see above) |
-| `AssetMetadata`, `GlobalMetadataKey` | Asset metadata keys and their current values, and the chain-wide global key registry |
+| `AssetMetadata`, `GlobalMetadataKey` | Asset metadata keys and their current values, and the chain-wide global key registry. `GlobalMetadataKey.spec` is JSON text of `{ url, description, typeDef }`. |
 | `CustomAssetType` | Registered custom asset types: id and name |
 | `CorporateAction` | Corporate actions, with record date, targets, default withholding tax and per-identity tax overrides |
 | `CorporateBallot`, `CorporateBallotVote` | Shareholder ballots and their votes |
@@ -81,7 +82,10 @@ The collection queries follow: `tickerExternalAgents`, `tickerExternalAgentHisto
 | `Era`, `ValidatorEra` | Staking eras, and each elected validator's stake, commission, blocked flag and points per era |
 | `Slash` | A stash slashed, placed against its offending validator and era |
 | `Subsidy` | Relayer subsidies (paying keys before v8), with the allowance remaining after the fees they paid |
-| `ConfidentialAssetKey` | A confidential asset's auditor and mediator keys, by role |
+| `ConfidentialAssetEncryptionKey` | Each key that a confidential asset's new legs are encrypted to. Auditors' and mediators' keys are one set, as the chain holds them. |
+| `ConfidentialAssetMediator` | Each confidential account whose affirmation the asset's new legs need |
+| `ConfidentialSharedKeyRecipient` | Each encryption key that a shared key was distributed to, from chain v8.2 |
+| `ConfidentialAccountStateUpdate` | Each new confidential account state from chain v8.2.1: the action that produced it, the nullifier it spent, its curve tree leaf, and its settlement leg where it has one. Registrations and mints also name the account and asset. |
 | `ChainUpgrade` | Each runtime upgrade the index saw, one row per spec version |
 | `IndexOrigin` | The single row `origin`: start block, its hash and runtime, and which fields depend on history before it. See [seeded starts](./020-running-the-indexer.mdx#from-a-later-block-seeded-start). |
 | `IndexerAnomaly` | Something the indexer could not read or reconcile, with its kind, event and detail |
@@ -100,15 +104,16 @@ The table leaves out the changes to every entity listed [above](#changes-to-ever
 | `AssetMandatoryMediator` | `identity` relation added (`identityId` unchanged). `addedBy` is nullable. |
 | `AssetTransaction` | `fromAccount` and `toAccount` are `Account` relations: read `fromAccountId` and `toAccountId`. `isInternalTransfer`, `memo` and `address` added, absorbing `PortfolioMovement`. A scheduled transaction, which had a null `extrinsicIdx`, now has a null `createdEvent { extrinsic }`. |
 | `Authorization` | `to` (`Identity`) and `toAccount` (`Account`) relations. `toId` unchanged. `toKey` removed: a key's authorization is `toAccountId`, an SS58 address. |
-| `BridgeEvent` | `recipient` is an `Account` relation: read `recipientId` |
+| `BridgeEvent` | `recipient` is an `Account` relation: read `recipientId`. `amount` is in base units, not whole POLYX: see [Data Changes](./050-data-changes.mdx#polyx). |
 | `Claim` | `updatedEvent` added. The id includes the issuer. See [Data Changes](./050-data-changes.mdx#claims). |
 | `ConfidentialAccount` | `account` renamed `publicKey`. `encryptionKey` is a relation: read `encryptionKeyId`. |
-| `ConfidentialAsset` | `auditors` and `mediators` removed: read `keys { role encryptionKeyId accountId }` |
+| `ConfidentialAccountAsset` | `identity`, `counter` and `initialUpdate` added. `counter` and `initialUpdate` are set for registrations from chain v8.2.1. |
+| `ConfidentialAsset` | `auditors` removed: read `encryptionKeys { nodes { encryptionKeyId } }`, which holds the mediators' keys too. `mediators` is now a collection: read `mediators { nodes { accountId } }`. |
 | `ConfidentialSettlement` | `assetRootBlock` is nullable |
 | `Distribution` | `corporateAction` relation added. `payments` lists its payments. |
 | `DistributionPayment` | `eventId` removed |
 | `Event` | `attributesTxt`, `eventArg_0`–`eventArg_3`, `claimType`, `claimScope`, `claimIssuer`, `claimExpiry`, `corporateActionTicker`, `fundraiserOfferingAsset` and `transferTo` removed. `args` and `refs` added. See [Data Changes](./050-data-changes.mdx#event-and-call-arguments). |
-| `EvmTransaction` | `fromAddress` removed: `fromAccount` is an `Account` relation, so read `fromAccountId` |
+| `EvmTransaction` | `fromAddress` removed: `fromAccount` is an `Account` relation, so read `fromAccountId`. `revertReason` is an object, `{ errorType, details }`, not JSON text. |
 | `Extrinsic` | `paramsTxt` removed. `args`, `batchFailed` and `events` added. |
 | `FundraiserTierJson` | `price`, `remaining` and `total` are decimal strings (`"123"`, not `"123n"`) |
 | `Identity` | `primaryAccount` is an `Account` relation: read `primaryAccountId`. `secondaryAccounts`, `heldNfts`, `children` and `eventId` removed. |
@@ -120,12 +125,14 @@ The table leaves out the changes to every entity listed [above](#changes-to-ever
 | `Leg` | `asset` is a relation and nullable: `assetId` is null for an off-chain leg, whose ticker is in `ticker`. `from` and `to` are `Identity` relations: read `fromId` and `toId`. `fromAccount`, `toAccount`, `fromPortfolio` and `toPortfolio` are relations: read their `…Id`. |
 | `MultiSig` | `address` removed: `account` is an `Account` relation, so read `accountId`. `creator` and `creatorAccount` are nullable. |
 | `MultiSigAdmin` | `identityId` removed: `admin` is an `Identity` relation, so read `adminId` |
-| `MultiSigProposal` | `creatorAccount` is an `Account` relation: read `creatorAccountId` |
+| `MultiSigProposal` | `creatorAccount` is an `Account` relation: read `creatorAccountId`. `expiresAt` and `failureReason` added. |
+| `MultiSigProposalParams` | `bridge` removed and `batchCall` added. `expiry` is a decimal string of milliseconds without separators. See [Multisig proposals](./050-data-changes.mdx#multisig-proposals). |
 | `MultiSigSigner` | `signerAccount` relation added |
 | `OffChainReceipt` | `signer` is an `Account` relation: read `signerId` |
 | `Portfolio` | No field changes apart from the common ones |
 | `Proposal` | `balance` removed: read the chain storage `pips.deposits(pipId, proposer)`. `owner` is nullable. `snapshotId`, `skippedCount`, `executionScheduledAt`, `expiresAt` and `closedEvent` added. |
 | `ProposalVote` | `account` is an `Account` relation: read `accountId` |
+| `SingleProposal` | `args` is an object in the [canonical encoding](./050-data-changes.mdx#event-and-call-arguments), not a JSON string, and is nullable |
 | `StakingEvent` | `stashAccount` removed: `stash` is an `Account` relation, so read `stashId`. `rewardDestinationAccount` is an `Account` relation: read `rewardDestinationAccountId`. `eraIndex` and `validator` added. |
 | `Sto` | `raisingAsset` relation (`raisingAssetId` unchanged), null for an off-chain raising asset. `tiers` amounts are decimal strings. |
 | `TransferComplianceExemption` | `exemptedEntity` relation (`exemptedEntityId` unchanged) |
@@ -141,8 +148,9 @@ The table leaves out the changes to every entity listed [above](#changes-to-ever
 | `AffirmStatusEnum` | `Rejected` removed, `Pending` added. A rejection is `Instruction.rejectedBy`. |
 | `ClaimTypeEnum` | `InvestorUniqueness`, `InvestorUniquenessV2` and `NoData` removed. The v6.0 upgrade deleted these claims. |
 | `AuthorizationStatusEnum` | `RetryLimitReached` added |
-| `EventIdEnum`, `CallIdEnum`, `ModuleIdEnum` | Values added for v8.1 events and calls, and `seeding` / `Seeded` for the synthetic seed event |
-| New | `AccountKeyRole`, `AgentHistoryType`, `AnomalyKind`, `ConfidentialKeyRole`, `CorporateActionKind`, `EntryDirection`, `HoldReason`, `HolderKind`, `IdentityKeyRole`, `MetadataScope`, `MovementKind`, `PolyxPool`, `TargetTreatment` |
+| `MultiSigProposalStatusEnum` | `Approved` removed, `Invalidated` added |
+| `EventIdEnum`, `CallIdEnum`, `ModuleIdEnum` | Values added for events, calls and pallets up to chain v8.2.1, and `seeding` / `Seeded` for the synthetic seed event |
+| New | `AccountKeyRole`, `AgentHistoryType`, `AnomalyKind`, `ConfidentialAccountStateUpdateKind`, `CorporateActionKind`, `EntryDirection`, `HoldReason`, `HolderKind`, `IdentityKeyRole`, `MetadataScope`, `MovementKind`, `PolyxPool`, `TargetTreatment` |
 
 ## Renamed collections
 
@@ -184,5 +192,6 @@ Collections that point at an entity used to get names generated from the column,
 - **`Sto`:** `investments`
 - **`Extrinsic`:** `events`
 - **`ConfidentialAccount`:** `mediatorOf`
-- **`ConfidentialAsset`:** `keys`
-- **`ConfidentialEncryptionKey`:** `accounts`, `assetRoles`
+- **`ConfidentialAsset`:** `encryptionKeys`, `mediators`
+- **`ConfidentialEncryptionKey`:** `accounts`, `assets`, `recipients`, `receivedKeys`
+- **`ConfidentialLeg`:** `accountStateUpdates`

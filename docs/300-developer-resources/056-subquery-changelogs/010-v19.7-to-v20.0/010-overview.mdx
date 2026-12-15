@@ -31,7 +31,8 @@ v20.0.0 breaks the GraphQL schema in many places, and its database cannot be mig
 - **Assets are held at portfolio and account level.** `Holding` records a balance per portfolio, or per account for v8 account-level holders. `AssetHolder` is the per-identity total. `Nft` is one row per token. v8 allowances and NFT approvals are indexed.
 - **Identity keys are memberships with a time range.** `IdentityKey` records each key's membership of an identity with its role, permissions and the blocks it started and ended at. It replaces `Identity.secondaryAccounts`, `AccountHistory` and `Permissions`.
 - **Relations instead of plain strings.** Many columns that held an id as a string, such as `Leg.from`, `AssetTransaction.fromAccount` and `TrustedClaimIssuer.issuer`, are now relations to `Identity`, `Account`, `Portfolio` or `Asset`, and collections have declared names.
-- **New coverage:** corporate actions with their per-identity tax, ballots and votes, checkpoints and schedules, asset metadata, custom asset types, staking eras, elected validators and slashes, subsidies, NFT approvals and allowances, and confidential asset auditor and mediator keys.
+- **New coverage:** corporate actions with their per-identity tax, ballots and votes, checkpoints and schedules, asset metadata, custom asset types, staking eras, elected validators and slashes, subsidies, NFT approvals and allowances, and confidential asset encryption keys, mediators and shared keys.
+- **Chain v8.2.1 support.** The events and calls that chain v8.2 adds are named, where v19.7.1 stores them as `Unknown`. `ConfidentialAccountStateUpdate` records the action behind each new confidential account state, so a wallet that lost its local state can rebuild it.
 - **Start from any block.** An index started after genesis seeds its entities from chain storage at that block, so balances and holdings are correct from the first block it indexes. `IndexOrigin` records the start block and the fields whose value depends on history before it.
 - **Gaps are recorded.** `IndexerAnomaly` records anything the indexer could not read or reconcile, rather than guessing.
 
@@ -39,13 +40,14 @@ v20.0.0 breaks the GraphQL schema in many places, and its database cannot be mig
 
 For consumers of the GraphQL API:
 
-1. **Replace block provenance.** Read `createdEvent { block { blockId datetime } }` instead of `createdBlock`, `datetime`, `eventIdx` or `extrinsicIdx`. Order chronologically with `CREATED_EVENT_ID_ASC` / `_DESC` instead of `CREATED_BLOCK_ID_*`.
+1. **Replace block provenance.** Read `createdEvent { block { blockId datetime } }` instead of `createdBlock`, `datetime`, `eventIdx` or `extrinsicIdx`. Order chronologically with `CREATED_EVENT_ID_ASC` / `_DESC` instead of `CREATED_BLOCK_ID_*`. `StakingEvent` is the exception: it keeps `datetime`.
 2. **Read relation ids through their `*Id` column.** A column that was a string id and is now a relation, such as `Leg.from` or `Identity.primaryAccount`, returns an object. Filter and select on `fromId` or `primaryAccountId`, or select fields through the relation.
 3. **Rename the renamed entities and collections.** `TickerExternalAgent*` becomes `AssetAgent*`, `polyxTransactions` becomes `polyxEntries`, `claimsByTargetId` becomes `claims`, and so on. The [full tables](./030-schema-changes.mdx) list every one.
 4. **Replace the removed entities.** `PortfolioMovement`, `NftHolder`, `AccountHistory`, `Permissions`, `ChildIdentity`, `ClaimScope`, `TransferManager`, `AssetPreApproval`, `EvmAccountMapping`, `FoundType` and `Debug` are gone. [Schema Changes](./030-schema-changes.mdx#removed-entities) gives each one's replacement.
 5. **Pad the numeric ids.** `Instruction`, `Venue`, `Proposal` and `Authorization` ids are zero-padded to 10 digits (`"0000014712"`, not `"14712"`).
 6. **Read event arguments from `args`.** Values are in the canonical encoding, not `toHuman()` text: integers and balances are decimal strings in base units, moments are milliseconds as decimal strings, accounts are SS58 and assets are their id. Find an entity's events with `refs: { contains: ["asset:0x…"] }`.
-7. **Check what values you depend on.** Claim ids include the issuer, asset-scoped claim scopes from v7 hold the asset id, memos decode as UTF-8 or hex, and a settlement records approvals per holder. [Data Changes](./050-data-changes.mdx) has the details.
+7. **Check what values you depend on.** Claim ids include the issuer, asset-scoped claim scopes from v7 hold the asset id, memos decode as UTF-8 or hex, a settlement records approvals per holder, and `BridgeEvent.amount` is in base units, not whole POLYX. [Data Changes](./050-data-changes.mdx) has the details.
+8. **Update multisig proposal handling.** The `args` of each call in `MultiSigProposal.params` is an object, not a JSON string. `Approved` is gone from the proposal statuses and `Invalidated` is new. See [Multisig proposals](./050-data-changes.mdx#multisig-proposals).
 
 For operators: follow [Running the Indexer](./020-running-the-indexer.mdx).
 
