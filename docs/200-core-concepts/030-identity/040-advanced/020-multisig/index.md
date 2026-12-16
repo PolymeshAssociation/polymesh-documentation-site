@@ -117,6 +117,7 @@ In either case, the paying key must have sufficient POLYX to submit and execute 
 Important points about the paying identity:
 
 - It is automatically set to the creator's identity when the multisig is created
+- It is separate from the identity the multisig is linked to. It does not change when the multisig leaves an identity or joins another one, and keeps paying until it is removed
 - It can be removed either by:
   - The multisig itself using `multisig::remove_payer`
   - The **paying identity's primary key** using `multisig::remove_payer_via_payer`
@@ -141,7 +142,7 @@ When a multisig needs to move from one identity to another, there is a specific 
 3. The multisig must accept this authorization using the specific extrinsic `multisig::approve_join_identity`
 
 :::important
-Multisigs must use `multisig::approve_join_identity` instead of the standard `identity::join_identity_as_key` when accepting a join identity authorization. This ensures transaction fees are handled correctly, as a multisig that is not attached to an identity cannot pay for its own transactions.
+Multisigs must use `multisig::approve_join_identity` instead of the standard `identity::join_identity_as_key` when accepting a join identity authorization. With `multisig::approve_join_identity`, the primary key of the identity that issued the authorization pays the signers' transaction fees, rather than the multisig or its paying identity.
 :::
 
 This process can be optimized by using Polymesh's batching functionality to combine leaving the current identity and joining the new identity into a single atomic transaction using `utility::batch`. This approach is recommended when the `JoinIdentity` authorization request can be obtained before the multisig needs to leave its current identity.

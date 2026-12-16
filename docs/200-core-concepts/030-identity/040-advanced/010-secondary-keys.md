@@ -177,7 +177,10 @@ The primary key can modify permissions for any secondary key at any time:
 - Secondary keys cannot add other secondary keys directly without explicit `add_authorization` permission
 - There's a limit to the complexity and number of permissions that can be assigned
 - Secondary keys can voluntarily leave an identity but cannot modify their own permissions
-- Frozen secondary keys cannot perform any operations until unfrozen by the primary key
+- Frozen secondary keys cannot act for the identity until unfrozen by the primary key. Freezing has limits:
+  - It does not affect what a key can do in its own right. A frozen key can still transfer the POLYX in its own account, and accept a primary key rotation authorization addressed to it
+  - It does not cancel authorizations or allowances created before the freeze
+  - If you no longer trust a key, also revoke any pending authorizations you do not want with `identity::remove_authorization`, and remove the key with `identity::remove_secondary_keys`. Removal fails with `identity::AccountKeyIsBeingUsed` while the key is still in use, for example while it holds assets
 
 **Primary Key Exclusive Functions:**
 
