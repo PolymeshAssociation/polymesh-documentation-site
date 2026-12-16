@@ -6111,7 +6111,7 @@ Privacy and compliance are not in conflict but architected together:
 
 - **Scoped visibility**: Asset issuers designate auditors/mediators with asset-specific decryption capabilities
 - **Dual compliance model**: Retrospective audit access (auditors) and prospective control (mediators)
-- **Receiver affirmation**: Explicit accept/reject authority prevents forced asset delivery, aligning with securities regulations
+- **Receiver affirmation**: Receivers must explicitly accept a transfer, which prevents forced asset delivery, aligning with securities regulations
 
 ### System Architecture
 
@@ -6178,7 +6178,7 @@ flowchart TB
 This architecture achieves privacy through strategic separation:
 
 1. **What chain validators verify**: Proof validity, nullifier uniqueness, accumulator membership, sufficient balance (cryptographically hidden)
-2. **What chain validators never learn**: Specific account identities, transaction amounts, asset types, sender/receiver linkage
+2. **What chain validators never learn from a settlement**: The accounts involved, transaction amounts, sender/receiver linkage, and the asset type unless a leg chooses to reveal it. Asset creation, account-asset registration and minting are public; see [Asset Operations](/confidential-assets/asset-operations)
 3. **What compliance sees**: Only asset-specific legs they're authorized for, through encrypted payloads
 
 The curve-tree roots act as a "compressed representation" of all valid account states—validators can verify state transitions against these roots without examining individual account details.
@@ -6337,6 +6337,98 @@ For asset creation/mint and settlement details, see:
 
 ---
 
+## Role Access by Network
+
+Three confidential-asset roles can require an identity claim: creating an asset, auditing and mediating. Each network sets its own requirements, so whether you can create an asset depends on the network you use. This page says what each network requires today and how to meet it. For how the chain checks a requirement, see [Role gating](/confidential-assets/compliance-and-regulation#role-gating).
+
+### Why roles are required
+
+Confidential assets hide amounts, balances and, where a leg hides its asset, which asset moved. They are built for regulated assets, which must still meet regulatory reporting requirements. Role requirements make that possible. Unlike a mixer, where no one answers for what moves through it, every confidential asset has an issuer whose identity has been checked, and only checked parties can audit or mediate it. Holders stay private from the public, but not from their asset's auditors.
+
+- **Asset creators.** An issuer decides who can see and control every transfer of its asset. Requiring a claim means each confidential asset comes from an identity that a trusted party has checked. Private transfers then can't be used for assets from an issuer no one is accountable for.
+- **Auditors.** An auditor can decrypt every leg of the assets it audits: amounts, and the sender and receiver accounts. Requiring a claim means only checked parties receive that view of holders' transactions. It also means an issuer can't name an unknown key as its auditor to look supervised.
+- **Mediators.** A mediator can hold up or reject transfers. Requiring a claim means only checked parties have that control over holders' assets.
+
+The requirements are set by governance and can differ per network. A network can open a role to everyone, as Testnet does for experimentation, or require a claim from the issuers it trusts, as Mainnet does. Holders need no role: anyone with an onboarded identity can hold, send and receive a confidential asset.
+
+### What needs a role
+
+| Role           | Whose identity (DID) is checked                      | When                                                                                    |
+| -------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `AssetCreator` | The issuer, who signs `create_asset`                 | When the asset is created                                                               |
+| `Auditor`      | The identity that registered each auditor key        | When the asset is created or its keys are updated, and when a shared key is distributed |
+| `Mediator`     | The identity of each mediator's confidential account | When the asset is created or its keys are updated                                       |
+
+If a network sets no `Mediator` requirement, mediators must meet the `Auditor` requirement instead.
+
+Everything else needs no role: registering a confidential account, registering for an asset, minting, sending, receiving, affirming and claiming. Claims are checked when an asset's auditor and mediator keys are written, not when a transfer settles. A key already named on an asset keeps working after its claim lapses, until the asset's keys are changed.
+
+A call that fails a check is refused with `MissingRequiredClaim`.
+
+### The claim
+
+Each role's requirement is one claim and a list of up to 2 trusted issuers. The default claim, used on Mainnet and on development chains, is:
+
+| Role           | Claim                                                       |
+| -------------- | ----------------------------------------------------------- |
+| `AssetCreator` | `KnowYourCustomer` with scope `Custom("DART:AssetCreator")` |
+| `Auditor`      | `KnowYourCustomer` with scope `Custom("DART:Auditor")`      |
+| `Mediator`     | `KnowYourCustomer` with scope `Custom("DART:Mediator")`     |
+
+An identity meets a requirement while it holds that exact claim, unexpired, from one of the role's trusted issuers. With no requirement, the role is open to everyone. With an empty list of trusted issuers, the role is closed to everyone.
+
+### By network
+
+#### Mainnet
+
+Roles are **required**. Each role's claim must be issued by the trusted claim issuer, the identity `0x0500000000000000000000000000000000000000000000000000000000000000`, controlled by Polymesh Labs Ltd.
+
+To get a role, contact Polymesh Labs Ltd at [support@polymesh.network](mailto:support@polymesh.network) and complete identity verification. Polymesh Labs then adds the claim to your DID with `identity.addClaim`. An asset issuer needs the `AssetCreator` claim. Auditors and mediators need their claim on the identity behind their key or account, not on the asset issuer's. Without the claim, creating an asset, or naming the auditor or mediator, fails with `MissingRequiredClaim`.
+
+#### Testnet
+
+The roles are **open**. Governance removed all three requirements after the v8.2 upgrade, so any onboarded identity can create assets and act as an auditor or mediator. No claim is needed.
+
+#### Development chains
+
+The roles are **required** with the default claims, and the trusted issuer is the first Governance Council member's identity. On a local development chain that identity is Alice's: `//Alice` is a key of it. Use Alice to add each claim to the DID that needs it:
+
+```ts
+import { ApiPromise, Keyring, WsProvider } from '@polkadot/api';
+
+const api = await ApiPromise.create({
+  provider: new WsProvider('ws://localhost:9944'),
+});
+const alice = new Keyring({ type: 'sr25519' }).addFromUri('//Alice');
+
+const did = '0x…'; // the identity that needs the roles
+const roles = ['AssetCreator', 'Auditor', 'Mediator'];
+
+const calls = roles.map(
+  (role) =>
+    api.tx.identity.addClaim(
+      did,
+      { KnowYourCustomer: { Custom: `DART:${role}` } },
+      null
+    ) // null: no expiry
+);
+await api.tx.utility.batchAll(calls).signAndSend(alice);
+```
+
+Add only the roles the identity needs. In Polkadot.js Apps, the same call is **Developer → Extrinsics → `identity.addClaim`**, signed by Alice.
+
+### Check a network's requirements
+
+The requirements are public chain storage. In Polkadot.js Apps, open **Developer → Chain state** and query `confidentialAssets.requiredClaims` for each role:
+
+- No value: the role is open.
+- A claim with an empty `trustedIssuers` list: the role is closed.
+- A claim with trusted issuers: the role needs that claim from one of them.
+
+To check an identity's claim, query `identity.claims` with the identity, the claim type `KnowYourCustomer`, the issuer's DID and the scope.
+
+---
+
 ## Asset Operations
 
 This page explains how to create a confidential asset, register confidential accounts for that asset, and mint balances.
@@ -6351,22 +6443,23 @@ What you can do here:
 
 - A Polymesh DID and signing key to submit transactions
 - A proof service (e.g., WASM library or remote prover) with your confidential account and encryption keys loaded
-- Auditor and/or mediator encryption keys if the asset requires compliance participants
-- The claims governance requires for each role: the `AssetCreator` claim on the issuer's DID, the `Auditor` claim on each auditor key's DID, and the `Mediator` (or, if none is set, `Auditor`) claim on each mediator's DID. See [Role gating](/confidential-assets/compliance-and-regulation#role-gating)
+- The auditor encryption keys and mediator accounts the asset will use (at least one of either)
+- The claims governance requires for each role: the `AssetCreator` claim on the issuer's DID, the `Auditor` claim on each auditor key's DID, and the `Mediator` (or, if none is set, `Auditor`) claim on each mediator's DID. On Mainnet the claims come from the trusted issuer named there. See [Role Access by Network](/confidential-assets/role-access)
 
 ### 1) Create a confidential asset
 
 Define the asset and its compliance configuration, then publish it on-chain.
 
 - Capture asset details (name, symbol, decimals, optional metadata).
-- Assign compliance participants: auditors for retrospective visibility and/or mediators for prospective control; provide their encryption public keys. (A minimum of one is required)
-- Request the proof service to build the creation proof and submit `createAsset`.
+- Assign compliance participants: auditors for retrospective visibility and/or mediators for prospective control. Each auditor is an encryption public key. Each mediator is a registered confidential account (its account public key) paired with an encryption public key.
+- An asset needs at least one auditor or mediator (`NoAuditorsOrMediators`) and can have at most two in total, counting auditors and mediators together. The valid combinations are one or two auditors, one or two mediators, or one of each; anything larger fails with `AssetStateInvalid`.
+- Submit `createAsset` with the name, symbol, decimals, mediators, auditors and optional data. No proof is needed.
 - On success, the chain emits `AssetCreated` with the new asset ID and records the issuer → asset → compliance keys mapping for future lookups.
 
 Outcomes:
 
 - Asset exists on-chain with its compliance hooks baked in.
-- Regulatory metadata is visible (who the issuer is and which auditor/mediator keys apply) without revealing any balances or future transactions.
+- The asset's details are public: the issuer's identity, the name, symbol, decimals and data, and the auditor and mediator keys. No balances or future transactions are revealed.
 
 ### 2) Register your account for the asset
 
@@ -6374,7 +6467,7 @@ Confidential accounts are asset-specific: the same key can register many assets,
 
 - Prerequisites: your confidential account is registered on-chain and confidential account keys are available to the proof service.
 - Generate a **register-account-asset proof** that proves ownership of the account keys and initializes a zero balance for the chosen asset.
-- Submit `registerAccountAssets` with the proof; cache the returned state commitment and leaf path locally.
+- Submit `registerAccountAssets` with the proof. The call returns nothing; read the new leaf index and commitment from the `AccountStateUpdated` event, build the leaf path from the account curve tree, and cache both locally.
 
 Outcomes:
 
@@ -6391,15 +6484,16 @@ Minting increases supply for the issuer while keeping prior balances confidentia
 
 Outcomes:
 
-- Public total supply increases; the issuer's new confidential balance is committed on-chain, and the spent state is prevented from reuse via its nullifier.
-- The old balance remains hidden; only the new commitment and proof validity are public.
+- Minting is public: the `AssetMinted` event publishes the asset, the minted amount, the new total supply and the issuer's confidential account public key.
+- The issuer's new confidential balance is committed on-chain, and the spent state is prevented from reuse via its nullifier. The issuer's balance before the mint stays hidden.
 
 ### 4) Update auditor and mediator keys (issuer only)
 
 The issuer can replace an asset's auditor and mediator key sets with `updateAssetKeys`. The same registration and role-claim checks as asset creation apply. The asset's leaf is rewritten and `AssetStateLeafUpdated` is emitted.
 
 - Settlements created before the update keep the keys they were created with.
-- Proofs built against an older asset root stay valid until that root is older than 24 hours.
+- A settlement leg that reveals its asset is checked against the asset's current keys.
+- A settlement leg that hides its asset is proven against an asset root, so a proof built on a root from before the update stays valid until that root expires, up to 24 hours later.
 
 ### 5) Freeze the asset (issuer or governance)
 
@@ -6423,7 +6517,7 @@ This page describes the lifecycle and mechanics of confidential settlements (tra
 Confidential settlement is intentionally multi-phase to align with regulated-market requirements and architectural constraints:
 
 - **Creation (publish)**: Encrypted legs and a settlement proof are recorded; no balances change.
-- **Affirmations (consent)**: Sender/receiver (and mediator, if required) explicitly affirm or reject.
+- **Affirmations (consent)**: Sender and receiver explicitly affirm; a mediator, if required, affirms or rejects.
 - **Claim (credit)**: Receiver claims to credit value into finalized balance; counters update accordingly.
 
 Why this design?
@@ -6476,10 +6570,11 @@ flowchart TD
 
     I & J --> K[Finalized]
 
-    C -->|Someone Rejects| L[Settlement Rejected]
-    L --> M{Sender Affirmed?}
+    C -->|Mediator Rejects| L[Settlement Rejected]
+    C -->|Sender or Receiver<br>Reverts| L
+    L --> M{Anyone Else Affirmed?}
     M -->|No| K
-    M -->|Yes| N[Sender Reverts<br>Balance Restored<br>Counter -1]
+    M -->|Yes| N[Each Affirmed Party Reverts<br>Sender: Balance Restored<br>Counter -1]
     N --> K
 ```
 
@@ -6551,10 +6646,16 @@ sequenceDiagram
   alt Mediator rejects
     Note over S,CH: Sender revert (restore)
     S->>CH: Query updated root + leaf path
-    S->>PS: RevertProof(leafPath, leg)
-    PS-->>S: RevertProof
-    S->>CH: senderRevert(proof)
+    S->>PS: SenderRevertAffirmationProof(leafPath, leg)
+    PS-->>S: SenderRevertAffirmationProof
+    S->>CH: senderRevertAffirmation(proof)
     CH->>CH: Restore balance
+    CH->>CH: Counter -1
+    CH->>CH: Update accumulator
+    Note over R,CH: Receiver revert (if the receiver affirmed)
+    R->>PS: ReceiverRevertAffirmationProof(leafPath, leg)
+    PS-->>R: ReceiverRevertAffirmationProof
+    R->>CH: receiverRevertAffirmation(proof)
     CH->>CH: Counter -1
     CH->>CH: Update accumulator
   end
@@ -6564,18 +6665,18 @@ sequenceDiagram
 
 A settlement is created by defining the transaction legs (sender, receiver, asset type, and value) and generating proofs that ensure both cryptographic validity and regulatory compliance. The creator (who may be a separate entity from the sender or receiver) publishes:
 
-1. **Encrypted leg data** — Encrypted for multiple parties: the sender, receiver, and any designated auditors/mediators retrieved from the on-chain regulatory list. This enables selective visibility for compliance oversight without revealing details to the public.
+1. **Encrypted leg data** — Encrypted for multiple parties: the sender, receiver, and any designated auditors/mediators retrieved from the on-chain regulatory list. This enables selective visibility for compliance oversight without revealing details to the public. The leg holds one entry per auditor/mediator encryption key and one per mediator, so the number of entries is public even when the asset is hidden (see [What a hidden leg still shows](/confidential-assets#what-a-hidden-leg-still-shows)).
 
 2. **Zero-Knowledge Settlement Proof** — A non-interactive zero-knowledge proof (NIZK) demonstrating:
    - **Ciphertext well-formedness:** All encrypted values (identities, amounts, asset types) are correctly constructed.
    - **Regulatory consistency:** The asset type and its compliance rules match the on-chain regulatory registry.
    - **Value integrity:** The transfer amount is positive and within system bounds.
 
-The proof also uses accumulator membership to hide which specific asset type is being transferred, maintaining unlinkability while still verifying regulatory compliance.
+By default the proof uses accumulator membership to hide which specific asset type is being transferred, maintaining unlinkability while still verifying regulatory compliance. A leg can instead reveal its asset, in which case the chain checks it against the asset's current keys and records the leg's mediators.
 
-**Limits:** A settlement can have at most 10 legs (`SettlementTooManyLegs`), and creating a settlement for a [frozen asset](/confidential-assets/compliance-and-regulation#freezing-a-confidential-asset) fails with `AssetIsFrozen`.
+**Limits:** A settlement can have at most 10 legs (`SettlementTooManyLegs`). Creating a settlement for a [frozen asset](/confidential-assets/compliance-and-regulation#freezing-a-confidential-asset) fails with `AssetIsFrozen` when the leg reveals its asset. A leg that hides its asset cannot be proven against the frozen asset leaf (the chain reports `InvalidProof`), but a proof built on an asset root from before the freeze is accepted until that root expires, up to 24 hours later.
 
-**Chain Recording:** Upon validation, the chain assigns a unique settlement identifier and records it in a pending state. Importantly, no balances are deducted yet—the sender's funds remain spendable until they explicitly affirm the settlement. The settlement remains "in transit" awaiting affirmations from required parties (sender, receiver, and mediator if applicable), enabling asynchronous participation where parties need not be online simultaneously.
+**Chain Recording:** The settlement reference is the hash of the settlement proof, so the creator knows it before submitting; a settlement whose reference already exists is refused with `SettlementAlreadyExists`. Upon validation, the chain records the settlement in a pending state. Importantly, no balances are deducted yet—the sender's funds remain spendable until they explicitly affirm the settlement. The settlement remains "in transit" awaiting affirmations from required parties (sender, receiver, and mediator if applicable), enabling asynchronous participation where parties need not be online simultaneously.
 
 ### Find and decrypt a settlement
 
@@ -6626,7 +6727,7 @@ In the underlying construction, the sender proves membership of their old commit
 
 ### Receiver affirmation
 
-After discovering and decrypting the settlement (see [Find and decrypt a settlement](#find-and-decrypt-a-settlement)), the receiver verifies the leg details and decides whether to affirm (accept) or reject the incoming transfer.
+After discovering and decrypting the settlement (see [Find and decrypt a settlement](#find-and-decrypt-a-settlement)), the receiver verifies the leg details and decides whether to affirm (accept) the incoming transfer. A receiver has no reject action: a receiver who does not affirm leaves the settlement pending, and one who has affirmed can revert before execution, which rejects the settlement (see [Receiver revert](#receiver-revert)).
 
 **Process:**
 
@@ -6640,9 +6741,9 @@ The affirmation step records consent and increments the counter, enabling the re
 
 After discovering and decrypting the settlement (see [Find and decrypt a settlement](#find-and-decrypt-a-settlement)), the mediator inspects the leg details and decides whether to affirm (permit) or reject the settlement based on regulatory policy.
 
-- Uses only encryption keys (no account balance state).
+- Uses the mediator's account key and, in a leg that hides its asset, its encryption key. No account balance state is involved.
 - Proof service produces a **mediator affirmation proof** with `accept=true` (approve) or `accept=false` (reject).
-- Submit `mediatorAffirmation`; rejection halts the settlement until the sender reverts.
+- Submit `mediatorAffirmation`. A rejection rejects the whole settlement; every sender and receiver that had already affirmed must then revert before it is finalized.
 
 Until mediation is complete, the settlement remains pending.
 
@@ -6663,8 +6764,15 @@ This separation is important: it allows regulated "accept/reject first, credit l
 
 ### Sender revert
 
-- If a mediator rejects, a sender who already affirmed can generate a **revert proof** to restore the debited amount and decrement the counter.
-- Submit `senderRevert`; persist new state.
+- A sender who has affirmed can generate a **sender revert proof** to restore the debited amount and decrement the counter, while the settlement is `Rejected` or still `Pending`.
+- Submit `senderRevertAffirmation`; persist new state.
+- Reverting while the settlement is `Pending` rejects the settlement. After execution a revert fails with `SettlementAlreadyExecuted`.
+
+### Receiver revert
+
+- A receiver who has affirmed can generate a **receiver revert proof** to decrement the counter (no balance change), while the settlement is `Rejected` or still `Pending`.
+- Submit `receiverRevertAffirmation`; persist new state.
+- Reverting while the settlement is `Pending` rejects the settlement. After execution a revert fails with `SettlementAlreadyExecuted`.
 
 ### Counter mechanics (PoB relevance)
 
@@ -6679,6 +6787,7 @@ This separation is important: it allows regulated "accept/reject first, credit l
 | **Sender**   | Revert (after affirming)       | +Amount           | −1                |
 | **Sender**   | Update Counter (after execute) | —                 | −1                |
 | **Receiver** | Affirm                         | —                 | +1                |
+| **Receiver** | Revert (after affirming)       | —                 | −1                |
 | **Receiver** | Claim Assets (after execute)   | +Amount           | −1                |
 | **Mediator** | Affirm or Reject               | —                 | —                 |
 
@@ -6686,13 +6795,13 @@ Counters make PoB proofs accountable to pending obligations while keeping transa
 
 ### Reversion and counter update
 
-These operations maintain flexibility and efficiency: reversion lets senders reclaim funds from rejected settlements (see [Sender revert](#sender-revert)), while counter updates reduce PoB proof size by batch-finalizing completed legs (see [Sender counter update](#sender-counter-update)).
+These operations maintain flexibility and efficiency: reversion lets senders and receivers undo their affirmations of rejected or pending settlements, and returns the sender's funds (see [Sender revert](#sender-revert) and [Receiver revert](#receiver-revert)), while counter updates finalize completed legs one at a time and keep the counter low (see [Sender counter update](#sender-counter-update)).
 
 ### Querying On-Chain Settlement Information
 
 Applications and authorized participants can inspect settlement state via chain queries. Typical queries include:
 
-- **Settlement state:** Returns the current status (e.g., pending, executed, finalized) for a given settlement reference.
+- **Settlement state:** Returns the current status (`Pending`, `Executed`, `Rejected` or `Finalized`) for a given settlement reference.
 - **Encrypted legs:** Returns the encrypted leg payloads by index; only authorized keys can decrypt.
 - **Memo:** Returns any optional memo attached to the settlement.
 - **Pending affirmations:** Returns how many affirmations are still required before execution.
@@ -6703,49 +6812,40 @@ These queries enable UIs and services to track lifecycle progression without rev
 To follow account state rather than settlements, index the `AccountStateUpdated` and `FeeAccountStateUpdated` events. Each one is emitted for every new leaf in the account or fee-account curve tree, with the leaf index, the new commitment and an `update_action` that names the operation (registration, mint, sender or receiver affirmation, counter update, claim, revert, instant affirmation, fee top-up or fee payment). Actions that consume an earlier state include its nullifier. They replace the deprecated `AccountStateLeafInserted` and `FeeAccountStateLeafInserted` events, which are still emitted.
 
 :::note Finalized settlements are pruned
-Once a settlement is finalized only its `Finalized` status is kept, permanently, so the settlement proof cannot be replayed. Its encrypted legs, memo, affirmation status and counters are removed. Read or store anything you need before finalization. Rejected settlements are also finalized and pruned once their pending steps (such as sender reverts) are complete.
+Once a settlement is finalized only its `Finalized` status is kept, permanently, so the settlement proof cannot be replayed. Its encrypted legs, memo, affirmation status and counters are removed. Read or store anything you need before finalization. Rejected settlements are also finalized and pruned once their pending steps (sender and receiver reverts) are complete.
 :::
 
 ### Batchability and Multi-Party Transactions (MPT)
 
-Polymesh Confidential Assets (PCA) support batching multiple proof operations into a single transaction for efficiency. Most operations require an accumulator membership proof (the heaviest part of ZKP computation), so combining related actions reduces transaction count and proving work while preserving confidentiality.
+Polymesh Confidential Assets let several proofs be submitted in one transaction. Each proof in a batch is still a separate proof with its own nullifier and accumulator membership proof, so batching reduces the number of transactions, not the proving work.
 
 #### Supported batching patterns
 
-- **Multi-party transfers (one sender → many receivers):**
+- **Settlement with affirmations (`batchedSettlement`):**
 
-  - A sender publishes multiple encrypted legs to different receivers in one account state transition.
-  - The sender's proof shows the total debit equals the sum of all leg values, requiring just one accumulator membership proof.
+  - Creates a settlement and, optionally, includes sender and receiver affirmation proofs for its legs in the same transaction.
 
-- **Multi-party affirmations (one receiver ← many senders):**
+- **Mixed proof batches (`submitBatchedProofs`):**
 
-  - A receiver scans for pending legs addressed to them and affirms several in one transaction.
-  - The proof demonstrates they can decrypt each selected leg and that the credited amount equals the sum of affirmed values.
+  - Carries up to 10 proofs (`MaxBatchedProofs`; more fail with `TooManyProofs`). Each can be a settlement creation, a sender, receiver or mediator affirmation, a sender counter update, a sender or receiver revert, a receiver claim, an instant settlement, or an instant sender or receiver affirmation.
+  - The batch is atomic: if any proof fails, the whole call fails.
 
-- **Aggregatable reversions (sender reclaim):**
+- **Atomic instant settlements (`executeInstantSettlement`):**
 
-  - A sender reclaims funds from multiple un-affirmed legs in a single submission.
-  - The proof shows the sender authored the referenced legs and updates their balance by the aggregate reversed amount in one state transition.
-
-- **Efficient account maintenance (PoB helpers):**
-
-  - **Counter updates (CU):** Batch pointers to finalized legs to reduce the pending counter in one step.
-  - **Pending-balance updates (PBU):** Batch updates to reduce hidden pending balance records in one step.
-
-- **Atomic instant settlements:**
-
-  - Parties can combine `ExecuteInstantSettlement` with `InstantSenderAffirmation` and `InstantReceiverAffirmation` into a single atomic batch.
+  - One proof creates a settlement and carries, for every leg, an instant sender affirmation, an instant receiver affirmation and an accepting affirmation from each of the leg's mediators. The settlement must be finalized in the same call.
   - This creates and fully affirms a settlement in one transaction, assuming off-chain coordination of commitments.
   - Unlike the normal multi-phase flow, instant settlements update balances for both parties without changing counters (sender balance decreases, receiver balance increases, both counters remain unchanged as the complete settlement executes in a single transaction).
+  - The standalone `instantSenderAffirmation` and `instantReceiverAffirmation` calls can be used only for the last pending affirmation of a settlement; otherwise they fail with `NotLastPendingAffirmation`.
 
-- **Mixed operational batching:**
-  - A single submission can include different proof types, for example: a receiver claim for an older leg, a new sender affirmation, and a sender counter update—all verified together.
+:::note Protocol design features not available on-chain
+The protocol design also describes multi-leg account state transitions: one sender proof that debits several legs in a single state transition, one receiver proof that affirms several incoming legs, aggregated reversions, and batched counter updates and pending-balance updates (PBU) that share one membership proof. These are **not available** on-chain. On-chain, every affirmation, claim, revert and counter-update proof covers exactly one leg.
+:::
 
 #### Important properties
 
 - **Independent leg tracking:** Each leg's per-party affirmation status (sender affirmed, receiver affirmed, mediator decision, etc.) is tracked independently on-chain. This granular tracking allows the system to record which parties have acted on each leg. However, if any leg in a settlement is rejected (e.g., by a mediator), the entire settlement is rejected. Whether remaining legs can be reversed or claimed depends on the settlement's overall status.
 - **Per-party decryption responsibilities:** Batching does not compromise participant privacy. Each receiver must still independently discover and decrypt only the legs intended for them using their unique encryption key; unauthorized parties cannot see other participants' leg details even within a batch.
-- **Amortized proving efficiency:** Batching multiple actions—such as instant settlements or multi-receiver transfers—into a single transaction reduces the cost per action. The most computationally expensive part is the accumulator membership proof; batching allows multiple actions to share a single membership proof and state transition, reducing total on-chain submissions and verification overhead compared to separate transactions.
+- **Fewer transactions, same proofs:** Batching reduces the number of transactions submitted. Each action in a batch keeps its own proof, nullifier and accumulator membership proof, so proving work is not shared between actions.
 
 ### Operational considerations for batching
 
@@ -6753,13 +6853,14 @@ Batching improves efficiency but introduces practical nuances you should account
 
 - **Concurrency safety:**
 
-  - Only the account owner can submit transactions that update their account state. This design prevents a scenario where another user's settlement execution invalidates your pending proof (e.g., your receiver affirmation proof becomes invalid because a third party's settlement changed the chain state you built your proof against).
+  - Only the holder of an account's secret key can produce a proof that updates its state, but any signed account can submit that proof: the owner, another party to the settlement, or a relayer. The signer does not need to be a party. The exceptions are `registerAccounts`, `registerAccountAssets`, `mintAsset`, `registerFeeAccounts` and `topupFeeAccounts`, which must be signed by a key of the identity that owns the account (for minting, the asset's issuer).
+  - Another user's settlement cannot invalidate your pending proof (e.g., your receiver affirmation proof), because each account-asset state changes only through proofs made with that account's secret key.
   - The chain stores a window of recent accumulator roots so a proof against a slightly older root remains valid during broadcast, improving reliability with relayers and enabling asynchronous multi-party affirmations.
 
-- **Linkability trade-off in maintenance:**
+- **Linkability trade-off:**
 
-  - Batching multiple finalized references into one update creates ephemeral linkability between the referenced items (observers can tell those references were processed together in one account update, but amounts and identities remain hidden).
-  - If maximum privacy is required, perform updates sequentially; if cost and simplicity are the priority, batch them.
+  - Proofs submitted in one transaction are visibly submitted together, by the same signer, which links them (amounts and identities remain hidden).
+  - If maximum privacy is required, submit them separately; if cost and simplicity are the priority, batch them.
 
 - **Batches are bound to their submitter:**
 
@@ -6770,9 +6871,8 @@ Batching improves efficiency but introduces practical nuances you should account
 
   - The fee proof is verified first. If it fails, the transaction is rejected immediately, preventing unfunded, complex batches from consuming resources.
 
-- **Integrity of batched legs:**
-  - Sender-side MPT proofs must still ensure value conservation (total debit equals sum of leg values) and correct construction of ciphertexts.
-  - Receiver-side affirmation proofs must still prove decryptability and correct crediting, regardless of batching.
+- **Integrity of batched proofs:**
+  - Each proof in a batch is verified as it would be on its own, with the batch's submission context.
 
 ---
 
@@ -6786,15 +6886,16 @@ Polymesh Confidential Assets are designed for regulated assets. Instead of treat
 
 | Feature                  | Auditors                                                                                                      | Mediators                                                                       |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| **Role in Lifecycle**    | Hidden, passive compliance entities.                                                                          | Hidden, active participants in the transaction lifecycle.                       |
+| **Role in Lifecycle**    | Passive compliance entities, named publicly per asset.                                                        | Active participants in the transaction lifecycle, named publicly per asset.     |
 | **Function**             | Can decrypt and inspect encrypted transaction details for a specific asset type (retrospective auditability). | Must explicitly affirm or reject transfers when required (prospective control). |
 | **Impact on Settlement** | Do not delay settlement; enable post-facto checks.                                                            | Settlement remains pending until affirmed/rejected.                             |
 
 Notes:
 
 - **Asset-specific:** Auditors/mediators are designated per asset type.
+- **Public keys:** Each asset's auditor and mediator keys are published on-chain (in the `AssetCreated` and `AssetUpdated` events and in chain storage), and each key is mapped to the identity that registered it. Mediator decisions are public events. In a leg that hides its asset, observers cannot tell which auditor or mediator keys were used, but they can count them; see [What a hidden leg still shows](/confidential-assets#what-a-hidden-leg-still-shows).
 - **Scoped visibility:** They decrypt encrypted payloads for the assets they are assigned to.
-- **Key-privacy requirement:** Polymesh publishes an on-chain record mapping asset types to their auditor/mediator keys. If ciphertexts revealed which key was used, an observer could identify the asset type. The protocol therefore requires encryption schemes that hide both the message and which key was used (key-privacy), preventing asset-type leakage while keeping transaction amounts confidential.
+- **Key-privacy requirement:** Polymesh publishes an on-chain record mapping asset types to their auditor/mediator keys. If ciphertexts revealed which key was used, an observer could identify the asset type. The protocol therefore requires encryption schemes that hide both the message and which key was used (key-privacy), preventing asset-type leakage while keeping transaction amounts confidential. It does not hide the number of keys, so a leg's shape still narrows its asset to those with the same number of encryption keys and mediators.
 
 ### Role gating
 
@@ -6812,11 +6913,13 @@ Governance (Root) can require a claim before an identity takes one of three role
 
 The roles are configured per network:
 
-| Network            | Roles                                                                                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Mainnet            | Closed until governance configures them. The default requirement is the claim `KnowYourCustomer` scoped to `Custom("DART:<Role>")`, with no trusted issuers. |
-| Testnet            | Open. Governance removes the requirements, so anyone can create assets and act as an auditor or mediator for experimentation.                                |
-| Development chains | Gated by the default claim, trusting the first Governance Council member as the issuer.                                                                      |
+| Network            | Roles                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mainnet            | Gated by the default claim, `KnowYourCustomer` scoped to `Custom("DART:<Role>")`, trusting the identity `0x0500000000000000000000000000000000000000000000000000000000000000` as the issuer. |
+| Testnet            | Open. Governance removes the requirements, so anyone can create assets and act as an auditor or mediator for experimentation.                                                               |
+| Development chains | Gated by the default claim, trusting the first Governance Council member as the issuer.                                                                                                     |
+
+To get a role on each network, see [Role Access by Network](/confidential-assets/role-access).
 
 #### Shared auditor and mediator keys
 
@@ -6824,7 +6927,7 @@ The roles are configured per network:
 
 ### Receiver Affirmation
 
-Receivers explicitly accept or reject incoming assets before the incoming value becomes spendable.
+Receivers explicitly accept incoming assets before the incoming value becomes spendable. A receiver who does not affirm leaves the settlement pending; one who has affirmed can revert before execution, which rejects the settlement.
 
 Why this matters:
 
@@ -6833,6 +6936,10 @@ Why this matters:
 - It implies **multi-step settlement**: you need at least a sender-side action and a receiver-side action before a transfer is fully finalized.
 
 ### Proof of Balance (PoB)
+
+:::note Implementation Status
+Proof of Balance is **not yet available**: the chain has no Proof of Balance call. The counters and counter-update transactions it relies on are live.
+:::
 
 Proof of balance (PoB) lets a verifier ask: “What is your balance for asset X?” without requiring the prover to reveal their full transaction history.
 
@@ -6856,7 +6963,7 @@ Allows proving balance to any verifier without auditor decryption.
 
 `confidentialAssets::set_asset_frozen(asset_id, frozen)` freezes or unfreezes a whole confidential asset. The asset's issuer or Root can call it; Root takes precedence, so an issuer cannot lift or replace a Root freeze (`AssetFrozenByRoot`).
 
-A freeze stops **new settlements** of the asset: creating a settlement or instant settlement that names it fails with `AssetIsFrozen`. A settlement proof that hides the asset cannot use the frozen asset leaf, although proofs against an asset root from before the freeze remain usable until that root expires, up to 24 hours later. Settlements created before the freeze can still complete, and the issuer can still mint, register accounts and update keys.
+A freeze stops **new settlements** of the asset: creating a settlement or instant settlement with a leg that reveals the asset fails with `AssetIsFrozen`. A settlement proof that hides the asset cannot use the frozen asset leaf, and a proof built on a post-freeze root fails with `InvalidProof`, although proofs against an asset root from before the freeze remain usable until that root expires, up to 24 hours later. Settlements created before the freeze can still complete, and the issuer can still mint, register accounts and update keys.
 
 :::note Future Features
 
@@ -6889,7 +6996,7 @@ Unlike off-chain relayer reimbursement (where a user pays a relayer privately an
 
 ### The Pooled Fee System
 
-All relayer fee payments are managed through a single system-wide account. This pool acts as a **cryptographic mixing vault** where individual user contributions remain anonymous. Observers can see the total amount of POLYX entering and leaving the pool, but cannot identify which confidential account was credited with an encrypted balance or how those funds are later spent.
+All relayer fee payments are managed through a single system-wide account. This pool acts as a **cryptographic mixing vault** where individual user contributions remain anonymous. Observers can see each deposit into the pool, including the fee account it credits, and each reimbursement paid out to a relayer, but cannot tell which fee account a reimbursement was paid from.
 
 The on-chain address for the Pooled System Fee Account is:
 
@@ -6899,13 +7006,13 @@ The on-chain address for the Pooled System Fee Account is:
 
 ### Fee Account Registration
 
-A user begins by registering a **confidential fee-paying account** specifically for the POLYX asset type. At registration, this account is initialized with a **balance of zero**.
+A user begins by registering a **confidential fee-paying account** specifically for the POLYX asset type, with `registerFeeAccounts`. Registration can also fund the account: the proof carries an amount, which is transferred from the signer to the pool in the same call. The amount can be zero.
 
-Because it is a confidential account:
+What registration makes public, and what stays private:
 
-- Its identity is hidden within the global accumulator
-- Its state is represented as a cryptographic commitment
-- No public record links this account to the user's identity
+- The fee account's public key is **publicly linked to the identity that registered it** (the `FeeAccountDid` storage and the `FeeAccountUpdated` event), together with the registered amount
+- Its state is represented as a cryptographic commitment in the fee-account curve tree
+- Later fee payments **cannot be linked** to the account: a payment reveals only a nullifier, a new commitment, the amount and the curve-tree root it was proven against
 
 ### Top-up (Funding the Pool)
 
@@ -6943,8 +7050,8 @@ This proof demonstrates:
 
 #### Public fee values vs. confidential proof
 
-- **Fee and commission are public values:** The network fee and relayer commission are not encrypted for the relayer. They are public inputs to the fee proof and are not part of the ZKP witness.
-- **Sufficiency without revelation:** The fee proof shows the user's hidden fee balance is sufficient to cover those public amounts, without revealing the balance itself or which top-up it came from.
+- **One public amount:** The payment has a single public amount, which covers both the network fee and the relayer commission. It is a public input to the fee proof, not part of the ZKP witness. The chain accepts it if it is at least the transaction fee and at most the transaction fee plus 10 POLYX (`MaxRelayerCommission`); whatever exceeds the transaction fee is the relayer's commission. The chain never sees the fee and the commission separately.
+- **Sufficiency without revelation:** The fee proof shows the user's hidden fee balance is sufficient to cover that public amount, without revealing the balance itself or which top-up it came from.
 - **Accumulator membership:** The proof also shows the user's confidential fee account state is valid and unspent in the global accumulator.
 - **DoS protection for relayers:** Relayers verify the fee proof first, so they do not spend their own POLYX to broadcast a junk transaction.
 
@@ -6989,7 +7096,7 @@ Once the fee payment succeeds, the relayer is reimbursed even if the batch itsel
 | Aspect                   | Off-Chain Relayer                     | Anonymous Fee Proofs                         |
 | ------------------------ | ------------------------------------- | -------------------------------------------- |
 | **User pays relayer**    | Via private channel (off-chain)       | Via confidential on-chain proof              |
-| **Network fees paid by** | Relayer's public account              | Pooled System Account                        |
+| **Network fees paid by** | Relayer's public account              | Relayer, reimbursed from the pool            |
 | **Proof of payment**     | Trust/contract outside chain          | Cryptographic on-chain proof                 |
 | **Privacy**              | Relies on off-chain secrecy           | Built into protocol mechanism                |
 | **Traceability**         | Off-chain payment could leak identity | On-chain movement is mixed in pool           |
@@ -7045,6 +7152,7 @@ Notes:
 
 - ✓\* under “Full anonymity” indicates systems that target small user sets.
 - ✓\* under “Receiver affirmation” reflects interactive designs where receiver affirmation is inherent.
+- The Polymesh row describes the protocol design. Proof of balance is not yet available on-chain; see [Compliance & Regulation](/confidential-assets/compliance-and-regulation#proof-of-balance-pob).
 - This summary is adapted from public research for clarity; naming and headings are adjusted for implementation focus.
 
 ### A quick mental model
@@ -7137,7 +7245,7 @@ This glossary defines terms used across the Confidential Assets documentation.
 
 Encrypts settlement payloads (e.g., leg details) so only designated parties can read them.
 
-**Key-privacy is a protocol requirement.** Standard encryption hides the message content but may leak which public key was used. Polymesh publishes an on-chain record mapping each asset type to its designated auditor/mediator keys. If a ciphertext revealed which key was used, an observer could reference this mapping to identify the asset type being transacted. The protocol mandates key-privacy-preserving encryption so that ciphertexts do not leak which auditor key was used, maintaining asset-type confidentiality.
+**Key-privacy is a protocol requirement.** Standard encryption hides the message content but may leak which public key was used. Polymesh publishes an on-chain record mapping each asset type to its designated auditor/mediator keys. If a ciphertext revealed which key was used, an observer could reference this mapping to identify the asset type being transacted. The protocol mandates key-privacy-preserving encryption so that ciphertexts do not leak which auditor key was used, maintaining asset-type confidentiality. Key-privacy hides which keys a leg was encrypted to, not how many: see [What a hidden leg still shows](/confidential-assets#what-a-hidden-leg-still-shows).
 
 #### Commitment Schemes
 
@@ -7197,7 +7305,7 @@ The party that creates a settlement and publishes the encrypted legs and a settl
 
 #### Affirmation
 
-An explicit accept/reject decision recorded on-chain by a counterparty (sender/receiver) or by a mediator when required.
+An explicit decision recorded on-chain: the sender and receiver affirm their leg, and a mediator, when required, affirms or rejects it. A sender or receiver can revert an affirmation before the settlement executes.
 
 In the implementation you'll see proof types like `SenderAffirmationProof`, `ReceiverAffirmationProof`, and `MediatorAffirmationProof`.
 
@@ -7285,7 +7393,7 @@ At a high level, participants submit **Zero-Knowledge Proofs** (**ZKP**) that a 
 :::info Network Availability
 Confidential Assets is live on **Testnet** and **Mainnet**, using the DART v1.0.1 protocol.
 
-On **Testnet**, the roles are open: anyone with an onboarded identity can create confidential assets and act as an auditor or mediator, so you can experiment freely. On **Mainnet**, those roles require a claim configured by governance, and they are closed until governance sets the requirements. See [Role gating](/confidential-assets/compliance-and-regulation#role-gating).
+On **Testnet**, the roles are open: anyone with an onboarded identity can create confidential assets and act as an auditor or mediator, so you can experiment freely. On **Mainnet**, those roles require a claim from a trusted claim issuer. See [Role Access by Network](/confidential-assets/role-access) for what each network requires and how to get a role.
 :::
 
 :::note Reference
@@ -7305,14 +7413,14 @@ Key benefits and achievements:
 
 - **Full Anonymity with Constant Transaction Size:** PCA provides **full anonymity and confidentiality** for balances, transaction values, asset types, and identities in an **account-based model**. Crucially, it achieves this privacy guarantee with a **constant transaction size** (`O(1)`), resolving an inherent limitation of many other partially anonymous account-based systems whose size grows with the anonymity set.
 - **Dual Regulatory Compliance (Prospective and Retrospective):** PCA introduces a robust compliance framework that supports both passive auditing and active control.
-  - **Auditors:** Hidden, passive compliance entities designated by asset issuers who can **decrypt asset-specific transaction data** to provide **retrospective auditability** for regulatory reporting or cap table management. Do not gate settlement execution.
+  - **Auditors:** Passive compliance entities designated by asset issuers who can **decrypt asset-specific transaction data** to provide **retrospective auditability** for regulatory reporting or cap table management. Do not gate settlement execution.
   - **Mediators:** Active participants with the **same decryption capabilities as auditors** (can decrypt and inspect asset-specific settlement legs), but who **must also affirm or reject** pending transfers, providing **prospective regulatory control**. Settlement remains pending until mediators act when required.
 - **Support for Complex Multi-Leg Settlement:** PCA includes a mechanism for **settlement creation**, allowing a creator to define the sender, receiver, asset type, and value for each leg (representing an asset transfer) of a proposed settlement.
-- **Receiver Affirmation and Reversibility:** Transactions require **explicit affirmation or rejection** from all counterparties, aligning blockchain payments with regulatory requirements often seen in securities transfers. The system also supports **reversibility**, allowing the sender to reclaim unaffirmed funds, which prevents assets from being locked indefinitely.
+- **Receiver Affirmation and Reversibility:** Transfers require **explicit affirmation** from the sender and the receiver, and from any required mediator, who can also reject. This aligns blockchain payments with regulatory requirements often seen in securities transfers. The system also supports **reversibility**: before a settlement executes, a sender or receiver can revert their affirmation, which rejects the settlement; a sender who affirmed then reverts to restore the debited amount, so assets are not locked indefinitely.
 - **Avoidance of Concurrency Issues:** The PCA design circumvents the **concurrency issues** common in other account-based anonymous payments, where changes to the account state (e.g., from an incoming transaction) could invalidate an outgoing transaction's Zero-Knowledge Proof.
 - **Non-Interactivity:** The system supports **non-interactivity**, enabling senders to initiate payments to receivers who may be offline at the time of transfer.
-- **Proof of Balance (PoB) Support:** PCA enables a Proof of Balance mechanism, allowing any verifier to request the exact balance of a specific asset from a user, accommodating the complexities of split balances caused by pending transactions requiring receiver affirmation.
-- **Multi-Party Transaction (MPT) Efficiency:** PCA efficiently facilitates the transfer of a specific asset to multiple receivers, or the affirmation of receipts from multiple senders, within a single transaction by combining proofs generated by multiple parties in a single transaction, thereby increasing efficiency in privacy-preserving settings.
+- **Proof of Balance (PoB) Support:** The protocol design supports a Proof of Balance mechanism (not yet available on-chain), allowing any verifier to request the exact balance of a specific asset from a user, accommodating the complexities of split balances caused by pending transactions requiring receiver affirmation.
+- **Multi-Party Transaction (MPT) Support:** A settlement can have up to 10 legs, and up to 10 proofs from several parties can be combined in a single transaction. The protocol design's single-proof transfers to multiple receivers, and single-proof affirmations from multiple senders, are not available on-chain: each affirmation is a separate proof.
 - **Support for Mandatory Regulatory Actions:** The protocol design supports key regulatory procedures, including **asset and account freezing** and **forced transfers**. Asset freezing is available; account freezing and forced transfers are not yet implemented.
 
 ### What's Private vs. Public
@@ -7326,9 +7434,9 @@ The following sections detail what is kept **Private (Confidentiality)** versus 
 P-DART/PCA achieves **full anonymity** by ensuring that sensitive transactional data is only verifiable via cryptographic proofs, concealing the details of the transfer and the identity of the confidential account owners.
 
 - **Account State Secrets:** The entirety of a user's internal account state is kept private. This includes the **account secret key** , the **finalized (spendable) balance**, the pending transaction **counter**, and the secret **randomness** values used to derive the nullifier and generate the commitment.
-- **Transaction Value and Asset Type:** The actual **transferred value** between accounts and the specific **asset type** involved are concealed through commitment or encryption within the Zero-Knowledge Proof (ZKP).
+- **Transaction Value and Asset Type:** The actual **transferred value** between accounts and the specific **asset type** involved are concealed through commitment or encryption within the Zero-Knowledge Proof (ZKP). The asset is hidden by default; a settlement leg can optionally reveal it, in which case the chain also records that leg's mediators.
 - **Identity and Linkability:** The **identities/public keys** of the sender and receiver are concealed within the transaction. Crucially, the protocol guarantees **unlinkability** between a participant's successive account states, preventing tracing of a user's transaction history.
-- **Auditor/Mediator Keys in Transactions:** While the **public encryption key** of the designated auditor/mediator is publicly known, the protocol requires that this key be **concealed** during the confidential transaction itself. This concealment is necessary to prevent revealing the underlying asset type, as the mapping between the asset and the auditor is publicly known.
+- **Auditor/Mediator Keys in Transactions:** While the **public encryption key** of the designated auditor/mediator is publicly known, the protocol requires that this key be **concealed** in a leg that hides its asset. This concealment is necessary to prevent revealing the underlying asset type, as the mapping between the asset and the auditor is publicly known. The number of keys is not concealed; see [What a hidden leg still shows](#what-a-hidden-leg-still-shows).
 - **Decoupled Signing Key:** The confidential account keys used to generate the ZKP are kept secret and are distinct from the standard [public keys](/getting-started/keys) used to sign and submit the transaction to the network. This ensures that the validity of the confidential transfer relies solely on the ZKP integrity, not the public signing key, though practical anonymity requires [additional considerations](#key-nuances-in-execution-and-fee-payment) to avoid linking the public signing key to the activity.
 
 #### What is Public (On-Chain Verification and Integrity)
@@ -7340,6 +7448,8 @@ For the blockchain to maintain integrity, prevent fraud, and facilitate regulati
 - **Proof Validity:** The **Zero-Knowledge Proof** itself is public information, which allows any consensus member to execute the `Validate` function and verify the **validity of the underlying computation** without accessing the hidden transaction data.
 - **Regulatory Lists:** The **Issuer-Asset-Auditor list (LIAA)** and the **Key-Asset list (LKA)** are publicly maintained lists used for compliance lookups and asset registration.
 - **Settlement Status and Metadata:** The fact that a transaction occurred, its unique identifier, and the transition of its **settlement status** (e.g., from pending to finalized) are recorded publicly.
+- **Signer and Fee Payer:** The account that signs and pays for each transaction is public. It need not be a party to the settlement: any signed account can submit a settlement or affirmation proof, so a third party or a relayer can submit it for you.
+- **Asset Setup and Minting:** Settlements are private, but setting up an asset is not. Asset creation publishes the issuer's identity, the asset's name, symbol, decimals and data, and its auditor and mediator keys. Registering an account for an asset publishes the account key, the asset and the registering identity. Minting publishes the minted amount, the new total supply and the issuer's account key. See [Asset Operations](/confidential-assets/asset-operations).
 
 #### Key Nuances in Execution and Fee Payment
 
@@ -7362,6 +7472,14 @@ To maintain full anonymity, users should consider the following options to decou
 - **Network-Level Anonymity:** Even with these fee strategies, "network leakage" (such as an IP address) can reveal a user's identity. For maximum privacy, these fee-hiding techniques should be used alongside network-layer protections like a **VPN or the Tor network**.
 
 By using these methods, users ensure that the public requirement to pay for network resources does not undermine the private nature of their confidential asset transfers.
+
+##### What a Hidden Leg Still Shows
+
+Hiding a leg's asset hides which asset it is, its amount and its parties. It does not hide the leg's shape:
+
+- **Key-set shape:** A leg carries one encrypted entry for each of the asset's encryption keys and one for each of its mediators, and the chain creates one mediator affirmation per mediator. Every asset's keys are public, so an observer can group assets by their number of encryption keys and mediators and narrow a hidden leg to the assets with the same counts. An asset can have at most two auditors and mediators in total, so only a few shapes exist. An asset whose key-set size no other asset uses can be identified from its legs. Issuers who want their asset to blend in should choose a key-set size that other assets also use. Amounts and parties are not revealed.
+- **Settlement structure:** The number of legs in a settlement, each leg's per-party affirmation status and mediator decisions are public. See [Settlement Workflows](/confidential-assets/settlement-workflow).
+- **Auditor and mediator keys used as holder keys:** If an account that holds an asset uses the same encryption key as one of that asset's auditor or mediator keys, an observer of a leg that reveals the asset can see that the party is that auditor or mediator, and the chain maps the key to its identity. Auditors and mediators should use a key for that role that they do not also use to hold the asset.
 
 ### Background: DART → PCA
 
@@ -7389,7 +7507,7 @@ In essence: **DART is the foundation for private accounts and transfers; P-DART 
 
 ### Compliance Roles: Auditors and Mediators
 
-Confidential Assets introduce two hidden roles for regulated assets:
+Confidential Assets introduce two compliance roles for regulated assets. Each asset's auditor and mediator keys are public, as are the identities that registered them; in a leg that hides its asset, observers cannot tell which auditor or mediator keys were used.
 
 - **Auditors:** Can **decrypt asset-specific settlement payloads** to inspect transaction details (sender, receiver, asset, value) for retrospective review and reporting. **Do not gate settlement**, transfers execute regardless of auditor review.
 - **Mediators:** Possess **all auditor capabilities** (can decrypt and inspect asset-specific legs), but **must also affirm or reject** pending settlements before they execute. Settlement remains pending until mediators act when required by asset policy. This provides **prospective regulatory control**.
@@ -7401,7 +7519,7 @@ This dual model lets issuers choose between passive auditability (auditors only)
 Confidential settlement is multi-step to support receiver affirmation and optional mediation:
 
 1. **Create settlement:** Publish encrypted legs + a settlement proof.
-2. **Affirmations:** Sender, receiver, and optionally mediator affirm or reject.
+2. **Affirmations:** Sender and receiver affirm; a mediator, if required, affirms or rejects.
 3. **Claim/finalization:** Receiver claims to credit value into finalized balance.
 
 This separation enables “accept/reject first, credit later” semantics for regulated assets.
@@ -7652,14 +7770,14 @@ S <--> SM
 ## Post-Quantum Readiness
 
 :::info Last updated
-26 November 2026. We update this page whenever a stage or target changes.
+13 December 2026. We update this page whenever a stage or target changes.
 :::
 
 ### Summary
 
 - **No quantum computer today can break the cryptography Polymesh uses.** Estimates of when one might exist vary, and recent research has brought them earlier. We are preparing now so that Polymesh can move well before it matters.
 - **We are adopting post-quantum cryptography in stages.** Each stage has an indicative target date and clear criteria for moving forward. Several steps build on NIST's post-quantum standards and on the Polkadot SDK's post-quantum upgrades, which we adopt as they are released, so each stage completes when its criteria are met and the dates may move.
-- **Post-quantum signing keys come first, as an option.** Users who want post-quantum account keys can opt in early. Node operator keys, finality and networking follow the Polkadot SDK, on which Polymesh is built.
+- **Post-quantum signing keys come first, as an option.** Users who want post-quantum account keys can opt in early, including holders who sign with EVM keys today. Node operator keys, finality and networking follow the Polkadot SDK, on which Polymesh is built.
 - **Confidential Assets need their own work, and it is under way.** We have built a proof of concept that replaces each elliptic-curve component of Confidential Assets with a post-quantum one. The post-quantum protocol removes the "harvest now, decrypt later" risk.
 - **Integrators don't need to do anything today.** Existing keys and signatures will keep working throughout the transition.
 
@@ -7683,13 +7801,15 @@ Quantum computers mainly threaten **public-key** cryptography: signatures, key e
 
 ### What needs to change
 
-| Area                                        | Today                                                            | Post-quantum direction                                                                                             |
-| ------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Account and identity keys                   | Ed25519, SR25519, ECDSA signatures                               | ML-DSA keys added alongside existing ones, then FN-DSA once final; existing keys can rotate to them                |
-| Node operator keys and finality             | Elliptic-curve session keys                                      | ML-DSA, following the Polkadot SDK                                                                                 |
-| Block production randomness                 | Elliptic-curve VRF (BABE)                                        | Hash-based randomness, following the Polkadot SDK                                                                  |
-| Network transport                           | Elliptic-curve key exchange                                      | Hybrid key exchange, combining elliptic-curve key exchange with ML-KEM, following the Polkadot SDK                 |
-| [Confidential Assets](/confidential-assets) | Elliptic-curve encryption, commitments and zero-knowledge proofs | ML-KEM encryption, ML-DSA authorization and post-quantum zero-knowledge proofs (see [below](#confidential-assets)) |
+| Area                                                                 | Today                                                            | Post-quantum direction                                                                                                    |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Account and identity keys                                            | Ed25519, SR25519, ECDSA signatures                               | ML-DSA keys added alongside existing ones, then FN-DSA once final; existing keys can rotate to them                       |
+| [EVM keys](#evm-keys-and-smart-contracts)                            | secp256k1 ECDSA, as used by MetaMask and other Ethereum wallets  | Rotate to post-quantum account keys through the identity; a post-quantum EVM scheme follows Ethereum and the Polkadot SDK |
+| [Signature checks in smart contracts](#evm-keys-and-smart-contracts) | `ecrecover` (secp256k1) and `P256VERIFY` (P-256) precompiles     | Post-quantum verification precompiles as standards emerge                                                                 |
+| Node operator keys and finality                                      | Elliptic-curve session keys                                      | ML-DSA, following the Polkadot SDK                                                                                        |
+| Block production randomness                                          | Elliptic-curve VRF (BABE)                                        | Hash-based randomness, following the Polkadot SDK                                                                         |
+| Network transport                                                    | Elliptic-curve key exchange                                      | Hybrid key exchange, combining elliptic-curve key exchange with ML-KEM, following the Polkadot SDK                        |
+| [Confidential Assets](/confidential-assets)                          | Elliptic-curve encryption, commitments and zero-knowledge proofs | ML-KEM encryption, ML-DSA authorization and post-quantum zero-knowledge proofs (see [below](#confidential-assets))        |
 
 ### Base layer
 
@@ -7704,6 +7824,21 @@ Polymesh's identity model makes key migration simpler. A Polymesh identity is no
 - **POLYX** stays with the key that holds it. The old key can still transfer it, so holders should move it to the new key rather than leave it on a key that could one day be forged.
 
 A key rotation is authorized by the current, classical key, so it is only safe while that key cannot be forged. This is why post-quantum keys will be available well before a quantum computer is expected to exist.
+
+### EVM keys and smart contracts
+
+Polymesh's EVM layer is the Polkadot SDK's [`pallet-revive`](/development/smart-contracts). An EVM key is the same secp256k1 ECDSA key that MetaMask, hardware wallets and Ethereum signing services hold, and it can [sign any Polymesh transaction](/development/smart-contracts/runtime-calls). It therefore carries the same future forgery risk as other elliptic-curve keys.
+
+**There is no post-quantum EVM signature scheme yet.** Ethereum wallets still sign with secp256k1 only, and neither Ethereum nor the Polkadot SDK has settled on a post-quantum replacement. We will align with them rather than introduce a scheme that only Polymesh supports.
+
+**Holders who use EVM keys don't have to wait for one.** An account controlled by an EVM key is linked to a Polymesh identity like any other account, as a primary or secondary key. When post-quantum account keys are available, holders can add one to their identity and retire the EVM key, as described [above](#base-layer):
+
+- **Assets in the identity's portfolios** stay where they are.
+- **Assets and POLYX held directly by the EVM key's account** must be moved to the new key first.
+
+EVM keys keep working throughout the transition. We will not retire them before Ethereum wallets offer a post-quantum alternative.
+
+**Smart contracts that check signatures inherit elliptic-curve risk.** `pallet-revive` provides the standard Ethereum precompiles, including `ecrecover` for secp256k1 and `P256VERIFY` at `0x100` for P-256 ([EIP-7951](https://eips.ethereum.org/EIPS/eip-7951)), used for passkeys and secure enclaves. Both are elliptic-curve schemes. Contracts that rely on them to authorize actions, such as permits, multisig wallets or passkey accounts, should be able to change how they verify signatures. We will add post-quantum verification precompiles as standards for them emerge.
 
 ### Confidential Assets
 
@@ -7724,10 +7859,14 @@ We have built a proof of concept that replaces each elliptic-curve component wit
 
 ### Stages
 
-The three areas move independently. Confidential Assets and user signing keys are led by Polymesh; node and network keys follow the Polkadot SDK.
+The areas move independently. Confidential Assets and user signing keys are led by Polymesh; node and network keys follow the Polkadot SDK, and EVM keys follow Ethereum and the Polkadot SDK.
 
 ```mermaid
 flowchart LR
+  subgraph EK["EVM keys"]
+    direction LR
+    E1["Follow Ethereum and<br/>the Polkadot SDK<br/><b>Monitoring</b><br/>Ongoing"]
+  end
   subgraph NK["Node and network keys"]
     direction LR
     N1["Follow the<br/>Polkadot SDK<br/><b>Monitoring</b><br/>Ongoing"]
@@ -7751,8 +7890,9 @@ flowchart LR
 | Confidential Assets   | Post-quantum Confidential Assets on Testnet | Planned     | End 2027    | The full protocol is implemented and independently audited                                                                                  |
 | Confidential Assets   | Mainnet, with one-way migration             | Planned     | Mid 2028    | Testnet validation is complete and integrators are ready                                                                                    |
 | Node and network keys | Follow the Polkadot SDK                     | Monitoring  | Ongoing     | Post-quantum support is available in the Polkadot SDK                                                                                       |
+| EVM keys              | Follow Ethereum and the Polkadot SDK        | Monitoring  | Ongoing     | A post-quantum scheme is agreed for Ethereum wallets or `pallet-revive`                                                                     |
 
-\* Target dates are indicative and subject to change without notice. They reflect our current planning and are not a commitment. Node and network key timing depends on the Polkadot SDK and on standards bodies, and moves with them. We will update this page whenever a stage or target changes.
+\* Target dates are indicative and subject to change without notice. They reflect our current planning and are not a commitment. Node, network and EVM key timing depends on the Polkadot SDK, the Ethereum ecosystem and standards bodies, and moves with them. We will update this page whenever a stage or target changes.
 
 ### Trade-offs
 
@@ -7773,7 +7913,8 @@ No action is required today. To make the transition easy when it comes:
 
 - **Don't hard-code key or signature sizes.** Post-quantum keys and signatures are much larger than today's 32- or 33-byte public keys and 64- or 65-byte signatures.
 - **Keep signing behind an abstraction** so you can add a new key type without reworking your integration.
-- **Make sure you can rotate keys.** Confirm that your custody setup can rotate primary keys and add secondary keys on your identities.
+- **Make sure you can rotate keys.** Confirm that your custody setup can rotate primary keys and add secondary keys on your identities. This applies to EVM keys too.
+- **Keep contract signature checks replaceable.** Don't make `ecrecover` or `P256VERIFY` the only way a long-lived contract can authorize actions.
 - **Watch this page** and the [changelogs](/development/changelogs) for new key types as they reach Testnet.
 
 ### Further reading
@@ -9307,6 +9448,10 @@ query holdersByAsset {
 ```
 
 _Note: The actual query structure depends on the specific schema version deployed._
+
+### Changelogs
+
+Breaking changes to the GraphQL schema, and what operators must do to upgrade, are documented in the [SubQuery Changelogs](/development/subquery-changelogs). Indexer v20.0.0 is a redesign that changes the schema in many places. If you query the indexer directly, read [v19.7.1 → v20.0.0](/development/subquery-changelogs/v19.7-to-v20.0) before upgrading.
 
 ### Running Locally
 
@@ -17510,6 +17655,1127 @@ For SDK-level changes, see the [Polymesh SDK docs](/sdk-docs/) (each SDK version
 
 ---
 
+## SubQuery Changelog - v19.7.1 to v20.0.0
+
+This is the entry point for the **v19.7.1 → v20.0.0** changelog of the Polymesh SubQuery indexer. v20.0.0 is the indexer redesign: a rewrite of the schema and the mappings, so that what the index holds can be checked against chain state, and so that it covers the parts of the chain it previously ignored.
+
+:::warning Breaking release
+v20.0.0 breaks the GraphQL schema in many places, and its database cannot be migrated from an earlier release. Consumers must update their queries. Operators must create a new database and index it again, either from genesis or from a seeded start block. See [Running the Indexer](./020-running-the-indexer.mdx).
+:::
+
+### Who this is for
+
+- **Teams that query the GraphQL API directly**, such as explorers, dashboards, analytics, custodians and back-office tools. Start with the [Quick migration checklist](#quick-migration-checklist), then use [Schema Changes](./030-schema-changes.mdx) as the reference and [Query Migration](./040-query-migration.mdx) for before-and-after examples.
+- **Operators who run their own indexer.** Read [Running the Indexer](./020-running-the-indexer.mdx): the database, the images and the way an index is started have all changed.
+- **SDK and REST API users.** You don't need to change any queries yourself. Upgrade the SDK or REST API to a release that supports indexer v20, and see its own changelog for anything that changed in its API. Some values it returns may still change, because the index now records them as the chain does. [Data Changes](./050-data-changes.mdx) lists those.
+
+### Key themes
+
+- **Every row records where it came from.** Each entity links to the `Event` that created it and the one that last updated it (`createdEvent`, `updatedEvent`). These replace `createdBlock`, `updatedBlock` and the `datetime`, `eventIdx` and `extrinsicIdx` copies that entities carried. Rows written before the first block link to a synthetic `seeding.Seeded` event, so no relation dangles.
+- **Event and call arguments are structured.** `Event.args` and `Extrinsic.args` hold every argument by name in one canonical JSON encoding, which replaces `attributesTxt`, `eventArg_0`–`eventArg_3`, `paramsTxt` and the special-purpose columns on `Event`. `Event.refs` lists every identity, account, asset, ticker and portfolio an event involves. It is indexed, so it is the way to find an entity's events.
+- **POLYX is a double-entry ledger.** `PolyxEntry` replaces `PolyxTransaction`: each balance movement writes one signed entry per account side, with its pool (free or reserved), kind and direction. `AccountBalance` keeps each account's running balance, locks and holds, and is matched to chain balances across every runtime, fees included.
+- **Assets are held at portfolio and account level.** `Holding` records a balance per portfolio, or per account for v8 account-level holders. `AssetHolder` is the per-identity total. `Nft` is one row per token. v8 allowances and NFT approvals are indexed.
+- **Identity keys are memberships with a time range.** `IdentityKey` records each key's membership of an identity with its role, permissions and the blocks it started and ended at. It replaces `Identity.secondaryAccounts`, `AccountHistory` and `Permissions`.
+- **Relations instead of plain strings.** Many columns that held an id as a string, such as `Leg.from`, `AssetTransaction.fromAccount` and `TrustedClaimIssuer.issuer`, are now relations to `Identity`, `Account`, `Portfolio` or `Asset`, and collections have declared names.
+- **New coverage:** corporate actions with their per-identity tax, ballots and votes, checkpoints and schedules, asset metadata, custom asset types, staking eras, elected validators and slashes, subsidies, NFT approvals and allowances, and confidential asset encryption keys, mediators and shared keys.
+- **Chain v8.2.1 support.** The events and calls that chain v8.2 adds are named, where v19.7.1 stores them as `Unknown`. `ConfidentialAccountStateUpdate` records the action behind each new confidential account state, so a wallet that lost its local state can rebuild it.
+- **Start from any block.** An index started after genesis seeds its entities from chain storage at that block, so balances and holdings are correct from the first block it indexes. `IndexOrigin` records the start block and the fields whose value depends on history before it.
+- **Gaps are recorded.** `IndexerAnomaly` records anything the indexer could not read or reconcile, rather than guessing.
+
+### Quick migration checklist
+
+For consumers of the GraphQL API:
+
+1. **Replace block provenance.** Read `createdEvent { block { blockId datetime } }` instead of `createdBlock`, `datetime`, `eventIdx` or `extrinsicIdx`. Order chronologically with `CREATED_EVENT_ID_ASC` / `_DESC` instead of `CREATED_BLOCK_ID_*`. `StakingEvent` is the exception: it keeps `datetime`.
+2. **Read relation ids through their `*Id` column.** A column that was a string id and is now a relation, such as `Leg.from` or `Identity.primaryAccount`, returns an object. Filter and select on `fromId` or `primaryAccountId`, or select fields through the relation.
+3. **Rename the renamed entities and collections.** `TickerExternalAgent*` becomes `AssetAgent*`, `polyxTransactions` becomes `polyxEntries`, `claimsByTargetId` becomes `claims`, and so on. The [full tables](./030-schema-changes.mdx) list every one.
+4. **Replace the removed entities.** `PortfolioMovement`, `NftHolder`, `AccountHistory`, `Permissions`, `ChildIdentity`, `ClaimScope`, `TransferManager`, `AssetPreApproval`, `EvmAccountMapping`, `FoundType` and `Debug` are gone. [Schema Changes](./030-schema-changes.mdx#removed-entities) gives each one's replacement.
+5. **Pad the numeric ids.** `Instruction`, `Venue`, `Proposal` and `Authorization` ids are zero-padded to 10 digits (`"0000014712"`, not `"14712"`).
+6. **Read event arguments from `args`.** Values are in the canonical encoding, not `toHuman()` text: integers and balances are decimal strings in base units, moments are milliseconds as decimal strings, accounts are SS58 and assets are their id. Find an entity's events with `refs: { contains: ["asset:0x…"] }`.
+7. **Check what values you depend on.** Claim ids include the issuer, asset-scoped claim scopes from v7 hold the asset id, memos decode as UTF-8 or hex, a settlement records approvals per holder, and `BridgeEvent.amount` is in base units, not whole POLYX. [Data Changes](./050-data-changes.mdx) has the details.
+8. **Update multisig proposal handling.** The `args` of each call in `MultiSigProposal.params` is an object, not a JSON string. `Approved` is gone from the proposal statuses and `Invalidated` is new. See [Multisig proposals](./050-data-changes.mdx#multisig-proposals).
+
+For operators: follow [Running the Indexer](./020-running-the-indexer.mdx).
+
+### In this guide
+
+- [Running the Indexer](./020-running-the-indexer.mdx): the database, images, runtime versions, and genesis or seeded starts.
+- [Schema Changes](./030-schema-changes.mdx): every removed, renamed and added entity, the field changes on each entity that remains, and the renamed collections.
+- [Query Migration](./040-query-migration.mdx): before-and-after queries for the common lookups.
+- [Data Changes](./050-data-changes.mdx): values that keep their field but change meaning, encoding or coverage.
+
+---
+
+## SubQuery v20.0.0 - Running the Indexer
+
+This page is for operators who run their own Polymesh SubQuery indexer. If you only query someone else's, see [Schema Changes](./030-schema-changes.mdx) instead.
+
+### Summary
+
+| Area | v19.7.1 | v20.0.0 |
+| --- | --- | --- |
+| Database | Postgres 12, volume at `/var/lib/postgresql/data` | **Postgres 18**, volume at `/var/lib/postgresql` |
+| Upgrade path | SQL migrations in `db/migrations` | **None.** Create a new database and index again |
+| Indexer image | Based on `onfinality/subql-node:v6.4.6` | `@subql/node` 6.5.0 (node-core 19.4.0) on a `node:24.22.1-alpine` base, built from `docker/sq-Dockerfile` |
+| Query image | `onfinality/subql-query:v2.25.0` | `@subql/query` 2.25.0 on a `node:24.22.1-alpine` base, built from `docker/query-Dockerfile` |
+| Starting point | Genesis; a later `START_BLOCK` started empty | Genesis, or **any block, seeded from chain storage** |
+| Runtimes decoded | Positional decoding | Events, calls and storage read by name, checked against every runtime from 3.x to 8.2 |
+
+### A new database is required
+
+v20.0.0 cannot reuse or migrate a database built by an earlier release, for two reasons:
+
+- **The database is a new Postgres major version.** Postgres 18 images keep their data in a subdirectory per major version, so the volume is now mounted at `/var/lib/postgresql`, not `/var/lib/postgresql/data` ([docker-library/postgres#1259](https://github.com/docker-library/postgres/pull/1259)). An existing data volume has to be recreated.
+- **There are no SQL migrations.** `db/migrations` is gone. The node builds the schema from `schema.graphql`, and the indexer applies `db/compat.sql` on top of it.
+
+Plan the upgrade as a new deployment that runs next to the old one: index it from genesis, or seed it from a recent block, and move consumers over once it has reached the chain head. Keep the old deployment serving until then, because consumers need the new query shapes anyway.
+
+### Images and the entrypoint
+
+The upstream `onfinality/subql-node` and `onfinality/subql-query` images fall behind Node.js security releases. Both services now copy the SubQuery install out of the upstream image onto a patched Node.js base. `docker-compose.yml` builds both images from the repository: the indexer from `docker/sq-Dockerfile` and the query service from `docker/query-Dockerfile`. Each Dockerfile takes two build arguments, `NODE_IMAGE` to update Node.js and `SUBQL_NODE_IMAGE` or `SUBQL_QUERY_IMAGE` to update SubQuery.
+
+@subql/node-core 19.4.0 fixes three faults in the 19.0.0 that earlier releases ran:
+
+- It no longer keeps a fork block whose successor came from the canonical chain.
+- It rewinds an unfinalised block found to be on a fork, instead of exiting.
+- It no longer keeps every parsed dictionary query in memory. Before, a long sync through the dictionary kept growing until it crashed.
+
+The entrypoint now waits for the `db/compat.sql` step instead of racing it:
+
+- `db/compat.sql` runs once the node has built the schema. It adds generated columns and the indexes that `@index` cannot express, and it drops the indexes that neither the indexer nor any known consumer query reads. On a large database this step can take a while.
+- If the step fails, the container stops with an error instead of running without those indexes.
+- `docker stop` during this step stops both the SQL step and the node, and the container exits with code 143.
+
+### Starting an index
+
+The start block is still set with `START_BLOCK`.
+
+#### From genesis
+
+`START_BLOCK=1`, or leave it unset. The genesis state is read from the chain's genesis config, including its identities, balances, claims and validators, and indexing continues from block 1. This gives the full history.
+
+#### From a later block (seeded start)
+
+Set `START_BLOCK` to any later block. Before that block is indexed, the indexer seeds its entities from chain storage at the start block: identities and keys, accounts and POLYX balances, assets and their configuration, claims, authorizations and compliance, holdings, NFTs, allowances and approvals, venues and instructions in flight, corporate actions, distributions, ballots and offerings, multisigs, PIPs, subsidies and staking, and confidential assets. Balances and holdings are correct from the first indexed block, where an earlier release would have started from zero.
+
+What a seeded index cannot know:
+
+- **History before the start block.** Events, extrinsics, transfers and ledger entries begin at the start block.
+- **Totals that need that history.** Lifetime totals such as `AccountBalance.totalReceived`, and facts the chain doesn't keep, such as who created a row, are counted from the start block or left empty on seeded rows.
+- **Confidential account state updates before the start block.** The chain keeps a spent nullifier but not the update that spent it, so `ConfidentialAccountStateUpdate` rows are never seeded. If confidential wallets recover their state from your index, start it no later than the block where the network upgraded to chain v8.2.1: block 26,641,479 on Mainnet and 26,883,251 on Testnet.
+
+The `IndexOrigin` entity, a single row with id `origin`, records the start block, its hash, the runtime that ran it, and a `relativeFields` list naming each `Entity.field` whose value depends on history before the start. Consumers of a seeded index should read it. Handlers that build up a value over time refuse to run over anything the seed did not cover, so the indexer stops rather than writing a total that looks complete but isn't.
+
+The RPC endpoint must be able to serve state at the start block. For anything older than the node's pruning window, that means an archive node.
+
+The seed stops if it reads a storage value its types can't decode, rather than seeding it wrong.
+
+### Checking an index
+
+The repository includes scripts that check an index against chain state on an archive node. Run them from a checkout of the release:
+
+- `scripts/check-state.ts` compares every POLYX balance, lock and hold, and every asset holding, with chain state at one block. An index is signed off when it reports nothing.
+- `scripts/reconcile-polyx.ts`, `scripts/verify-fee-payer.ts` and `scripts/inspect-account.ts` check POLYX balances and fee payers account by account.
+- `yarn verify-seed` compares a seeded index with a full index, matching rows by natural key.
+- `scripts/check-blocks.ts`, `scripts/bisect-divergence.ts` and `scripts/slow-blocks.ts` find where an index first differs from the chain, and which block ranges index slowly.
+
+While it runs, the indexer records anything it could not read or reconcile as an `IndexerAnomaly` row, with a kind, the event it came from and a detail. On a healthy index this table stays small. Look at it before you sign an index off.
+
+---
+
+## SubQuery v20.0.0 - Schema Changes
+
+This page lists every change to the GraphQL schema between v19.7.1 and v20.0.0. For worked examples, see [Query Migration](./040-query-migration.mdx). For values that keep their field but change meaning, see [Data Changes](./050-data-changes.mdx).
+
+### How relation changes appear in GraphQL
+
+Many columns that held an id as a plain string are now relations. In the generated API, a relation field `x` returns the related entity, and its id is exposed as the scalar `xId`. Whether a query breaks depends on the column's name:
+
+- **A column that was already named `…Id` keeps working.** `Leg.assetId`, `Authorization.toId`, `Sto.raisingAssetId`, `TransferComplianceExemption.exemptedEntityId` and `AssetMandatoryMediator.identityId` are still there as scalars. The relation (`asset`, `to`, `raisingAsset`, `exemptedEntity`, `identity`) is new.
+- **A column that wasn't named `…Id` now returns an object.** For example `Leg.from`, `Identity.primaryAccount`, `TrustedClaimIssuer.issuer` and `AssetTransaction.fromAccount`. Select and filter on `fromId`, `primaryAccountId`, `issuerId` or `fromAccountId`, or select fields through the relation: `from { did }`.
+
+### Changes to every entity
+
+| Removed | Replacement |
+| --- | --- |
+| `createdBlock`, `updatedBlock` | `createdEvent { block { … } }`, `updatedEvent { block { … } }`. Append-only entities have `createdEvent` only. |
+| `datetime`, where an entity copied it | `createdEvent { block { datetime } }`. `StakingEvent` keeps its `datetime`. |
+| `eventIdx`, where an entity copied it | `createdEvent { eventIdx }` |
+| `extrinsicIdx`, where an entity copied it | `createdEvent { extrinsic { extrinsicIdx } }` |
+| `orderBy: CREATED_BLOCK_ID_*` | `orderBy: CREATED_EVENT_ID_*`. Event ids are zero-padded `block/eventIdx`, so they sort chronologically. |
+| `Block.<entities>ByCreatedBlockId`, `Block.<entities>ByUpdatedBlockId` | Filter the entity through its event, for example `assets(filter: { createdEvent: { block: { blockId: { equalTo: 123 } } } })`. `Block.id` is the zero-padded block number, so filter on the numeric `blockId`. |
+
+Every entity that is updated in place now has both `createdEvent` and `updatedEvent`. Rows written before block 1, and rows seeded at a later start block, link to a synthetic `Event` with module `seeding` and event `Seeded`.
+
+### Removed entities
+
+| Entity | Replacement |
+| --- | --- |
+| `PolyxTransaction` | `PolyxEntry`: one signed entry per account side of each movement. Running balances are in `AccountBalance`. |
+| `PortfolioMovement` | `AssetTransaction` with `isInternalTransfer: { equalTo: true }`. Fungible and NFT movements differ in which of `amount` and `nftIds` is null. |
+| `NftHolder` | `AssetHolder` (per identity, with `nftCount`) and `Nft` (one row per token, linked to its `holding`) |
+| `AccountHistory` | `IdentityKey`: each key's membership of an identity over a block range |
+| `Permissions` | `IdentityKey.permissions` for the interval. A key's current permissions are on its active `IdentityKey` row (`validToBlockId` is null). |
+| `ChildIdentity` | None. Child identities are retired at the v8 boundary. |
+| `ClaimScope` | `Claim.scope`, filtered with `{ contains: … }` |
+| `TransferManager` | `TransferCompliance`. 5.0's transfer managers are recorded as transfer conditions. |
+| `AssetPreApproval` | `InstructionAffirmation.isAutomaticallyAffirmed` for what an instruction did. Whether a receiver must affirm is the runtime API `settlementApi.getReceiverAffirmationRequirement(receiver, assetId)`, and a pre-approval alone is the chain storage `asset.preApprovedAsset(did, assetId)`. |
+| `EvmAccountMapping` | `accounts(filter: { evmAddress: { equalTo: $h160 } })`. Whether an address is mapped is the chain storage `revive.originalAccount(h160)`. |
+| `FoundType`, `Debug` | None. Internal entities. |
+| `MediatorKey` (type) | `ConfidentialAssetMediator` for the accounts and `ConfidentialAssetEncryptionKey` for the keys. Which key a mediator was paired with is no longer recorded. |
+| `BridgeTx` (type) | The `handle_bridge_tx` call in `MultiSigProposal.params.proposals` |
+
+### Renamed entities
+
+| v19.7.1 | v20.0.0 | Notes |
+| --- | --- | --- |
+| `TickerExternalAgent` | `AssetAgent` | `caller` is renamed `identity`. Filter on `identityId`, not `callerId`. |
+| `TickerExternalAgentHistory` | `AssetAgentHistory` | `type` is the `AgentHistoryType` enum instead of a string. No `updatedEvent`. |
+| `TickerExternalAgentAction` | `AssetAgentAction` | `caller` is renamed `identity` |
+
+The collection queries follow: `tickerExternalAgents`, `tickerExternalAgentHistories` and `tickerExternalAgentActions` become `assetAgents`, `assetAgentHistories` and `assetAgentActions`.
+
+### New entities
+
+| Entity | What it records |
+| --- | --- |
+| `PolyxEntry` | One row per account side of each POLYX movement: signed `amount`, `amountAbs`, `pool` (`Free` or `Reserved`), `kind`, `direction`, the counterparty, and the account's free, reserved and frozen balances after it. Entries of one movement share `movementId`. |
+| `AccountBalance` | Each account's current POLYX balance (`free`, `reserved`, `frozen`, `total`, `transferable`, `bonded`), its locks and holds, and lifetime totals. Keyed by address. Query at a past block with `blockHeight`. |
+| `IdentityKey` | A key's membership of an identity: `role` (`PrimaryKey` or `SecondaryKey`), `permissions`, `validFromBlock`, `validToBlock`, and why it started and ended |
+| `Holding` | One holder's balance of one asset, at portfolio level or, for v8 account-level holders, account level (`holderKind`). Includes `frozen` and `nftCount`. |
+| `Nft` | One row per NFT, with its current `holding`, approvals, and the events that minted and burned it |
+| `NftApproval`, `NftOperatorApproval` | v8 per-token and per-collection NFT approvals |
+| `AssetAllowance` | v8 ERC-20-style spending allowances between accounts |
+| `AssetAgent`, `AssetAgentHistory`, `AssetAgentAction` | Renamed from `TickerExternalAgent*` (see above) |
+| `AssetMetadata`, `GlobalMetadataKey` | Asset metadata keys and their current values, and the chain-wide global key registry. `GlobalMetadataKey.spec` is JSON text of `{ url, description, typeDef }`. |
+| `CustomAssetType` | Registered custom asset types: id and name |
+| `CorporateAction` | Corporate actions, with record date, targets, default withholding tax and per-identity tax overrides |
+| `CorporateBallot`, `CorporateBallotVote` | Shareholder ballots and their votes |
+| `Checkpoint`, `CheckpointSchedule` | Asset checkpoints, and the schedules that create them |
+| `Era`, `ValidatorEra` | Staking eras, and each elected validator's stake, commission, blocked flag and points per era |
+| `Slash` | A stash slashed, placed against its offending validator and era |
+| `Subsidy` | Relayer subsidies (paying keys before v8), with the allowance remaining after the fees they paid |
+| `ConfidentialAssetEncryptionKey` | Each key that a confidential asset's new legs are encrypted to. Auditors' and mediators' keys are one set, as the chain holds them. |
+| `ConfidentialAssetMediator` | Each confidential account whose affirmation the asset's new legs need |
+| `ConfidentialSharedKeyRecipient` | Each encryption key that a shared key was distributed to, from chain v8.2 |
+| `ConfidentialAccountStateUpdate` | Each new confidential account state from chain v8.2.1: the action that produced it, the nullifier it spent, its curve tree leaf, and its settlement leg where it has one. Registrations and mints also name the account and asset. |
+| `ChainUpgrade` | Each runtime upgrade the index saw, one row per spec version |
+| `IndexOrigin` | The single row `origin`: start block, its hash and runtime, and which fields depend on history before it. See [seeded starts](./020-running-the-indexer.mdx#from-a-later-block-seeded-start). |
+| `IndexerAnomaly` | Something the indexer could not read or reconcile, with its kind, event and detail |
+
+### Field changes on existing entities
+
+The table leaves out the changes to every entity listed [above](#changes-to-every-entity), and new collections, which are listed [below](#new-collections). "Relation" means the field returns an entity. Its id is the scalar `…Id`. See [How relation changes appear in GraphQL](#how-relation-changes-appear-in-graphql).
+
+| Entity | Change |
+| --- | --- |
+| `Account` | `permissions` removed: read the active `IdentityKey`'s `permissions`. `eventId` removed. `keyRole` added (`PrimaryKey`, `SecondaryKey`, `MultiSigSigner`, `Unlinked`). |
+| `AgentGroup` | `asset` relation added |
+| `AgentGroupMembership` | `member` is an `Identity` relation: read `memberId` |
+| `Asset` | `isUniquenessRequired` removed. `assetId` and `holderCount` added. `holderCount` counts NFT collection holders too. |
+| `AssetHolder` | `nftCount` added. `AssetHolder` is now the per-identity total for fungible and NFT assets alike. |
+| `AssetMandatoryMediator` | `identity` relation added (`identityId` unchanged). `addedBy` is nullable. |
+| `AssetTransaction` | `fromAccount` and `toAccount` are `Account` relations: read `fromAccountId` and `toAccountId`. `isInternalTransfer`, `memo` and `address` added, absorbing `PortfolioMovement`. A scheduled transaction, which had a null `extrinsicIdx`, now has a null `createdEvent { extrinsic }`. |
+| `Authorization` | `to` (`Identity`) and `toAccount` (`Account`) relations. `toId` unchanged. `toKey` removed: a key's authorization is `toAccountId`, an SS58 address. |
+| `BridgeEvent` | `recipient` is an `Account` relation: read `recipientId`. `amount` is in base units, not whole POLYX: see [Data Changes](./050-data-changes.mdx#polyx). |
+| `Claim` | `updatedEvent` added. The id includes the issuer. See [Data Changes](./050-data-changes.mdx#claims). |
+| `ConfidentialAccount` | `account` renamed `publicKey`. `encryptionKey` is a relation: read `encryptionKeyId`. |
+| `ConfidentialAccountAsset` | `identity`, `counter` and `initialUpdate` added. `counter` and `initialUpdate` are set for registrations from chain v8.2.1. |
+| `ConfidentialAsset` | `auditors` removed: read `encryptionKeys { nodes { encryptionKeyId } }`, which holds the mediators' keys too. `mediators` is now a collection: read `mediators { nodes { accountId } }`. |
+| `ConfidentialSettlement` | `assetRootBlock` is nullable |
+| `Distribution` | `corporateAction` relation added. `payments` lists its payments. |
+| `DistributionPayment` | `eventId` removed |
+| `Event` | `attributesTxt`, `eventArg_0`–`eventArg_3`, `claimType`, `claimScope`, `claimIssuer`, `claimExpiry`, `corporateActionTicker`, `fundraiserOfferingAsset` and `transferTo` removed. `args` and `refs` added. See [Data Changes](./050-data-changes.mdx#event-and-call-arguments). |
+| `EvmTransaction` | `fromAddress` removed: `fromAccount` is an `Account` relation, so read `fromAccountId`. `revertReason` is an object, `{ errorType, details }`, not JSON text. |
+| `Extrinsic` | `paramsTxt` removed. `args`, `batchFailed` and `events` added. |
+| `FundraiserTierJson` | `price`, `remaining` and `total` are decimal strings (`"123"`, not `"123n"`) |
+| `Identity` | `primaryAccount` is an `Account` relation: read `primaryAccountId`. `secondaryAccounts`, `heldNfts`, `children` and `eventId` removed. |
+| `Instruction` | `legCount`, `rejectedBy` and `rejectedBySigner` added |
+| `InstructionAffirmation` | `identity` and `account` are relations: read `identityId` and `accountId`. `portfolios` removed: one row per holder, with `portfolioId` or `accountId`. `affirmedBy` and `signer` added. |
+| `InstructionEvent` | `identity`, `portfolio` and `account` are relations: read `identityId`, `portfolioId` and `accountId`. `signer` added. |
+| `InstructionParty` | `identity` is a relation: read `identityId`. `portfolios` removed. |
+| `Investment` | `sto` relation, so `stoId` is the offering's id (`asset/number`) instead of its number. `offeringAsset` and `raisingAsset` relations (`offeringAssetId`, `raisingAssetId` unchanged). `raisingAsset` is null for an off-chain raising asset. |
+| `Leg` | `asset` is a relation and nullable: `assetId` is null for an off-chain leg, whose ticker is in `ticker`. `from` and `to` are `Identity` relations: read `fromId` and `toId`. `fromAccount`, `toAccount`, `fromPortfolio` and `toPortfolio` are relations: read their `…Id`. |
+| `MultiSig` | `address` removed: `account` is an `Account` relation, so read `accountId`. `creator` and `creatorAccount` are nullable. |
+| `MultiSigAdmin` | `identityId` removed: `admin` is an `Identity` relation, so read `adminId` |
+| `MultiSigProposal` | `creatorAccount` is an `Account` relation: read `creatorAccountId`. `expiresAt` and `failureReason` added. |
+| `MultiSigProposalParams` | `bridge` removed and `batchCall` added. `expiry` is a decimal string of milliseconds without separators. See [Multisig proposals](./050-data-changes.mdx#multisig-proposals). |
+| `MultiSigSigner` | `signerAccount` relation added |
+| `OffChainReceipt` | `signer` is an `Account` relation: read `signerId` |
+| `Portfolio` | No field changes apart from the common ones |
+| `Proposal` | `balance` removed: read the chain storage `pips.deposits(pipId, proposer)`. `owner` is nullable. `snapshotId`, `skippedCount`, `executionScheduledAt`, `expiresAt` and `closedEvent` added. |
+| `ProposalVote` | `account` is an `Account` relation: read `accountId` |
+| `SingleProposal` | `args` is an object in the [canonical encoding](./050-data-changes.mdx#event-and-call-arguments), not a JSON string, and is nullable |
+| `StakingEvent` | `stashAccount` removed: `stash` is an `Account` relation, so read `stashId`. `rewardDestinationAccount` is an `Account` relation: read `rewardDestinationAccountId`. `eraIndex` and `validator` added. |
+| `Sto` | `raisingAsset` relation (`raisingAssetId` unchanged), null for an off-chain raising asset. `tiers` amounts are decimal strings. |
+| `TransferComplianceExemption` | `exemptedEntity` relation (`exemptedEntityId` unchanged) |
+| `TrustedClaimIssuer` | `issuer` is an `Identity` relation: read `issuerId` |
+
+### Enum changes
+
+| Enum | Change |
+| --- | --- |
+| `BalanceTypeEnum` | Removed. Use `PolyxEntry.pool`, `kind` and `direction`. |
+| `PortfolioMovementTypeEnum` | Removed with `PortfolioMovement` |
+| `TransferRestrictionTypeEnum` | Removed with `TransferManager` |
+| `AffirmStatusEnum` | `Rejected` removed, `Pending` added. A rejection is `Instruction.rejectedBy`. |
+| `ClaimTypeEnum` | `InvestorUniqueness`, `InvestorUniquenessV2` and `NoData` removed. The v6.0 upgrade deleted these claims. |
+| `AuthorizationStatusEnum` | `RetryLimitReached` added |
+| `MultiSigProposalStatusEnum` | `Approved` removed, `Invalidated` added |
+| `EventIdEnum`, `CallIdEnum`, `ModuleIdEnum` | Values added for events, calls and pallets up to chain v8.2.1, and `seeding` / `Seeded` for the synthetic seed event |
+| New | `AccountKeyRole`, `AgentHistoryType`, `AnomalyKind`, `ConfidentialAccountStateUpdateKind`, `CorporateActionKind`, `EntryDirection`, `HoldReason`, `HolderKind`, `IdentityKeyRole`, `MetadataScope`, `MovementKind`, `PolyxPool`, `TargetTreatment` |
+
+### Renamed collections
+
+Collections that point at an entity used to get names generated from the column, such as `claimsByTargetId`. Where v20 declares a collection, the declared name replaces the generated one. Collections of removed entities are gone.
+
+| Entity | v19.7.1 | v20.0.0 |
+| --- | --- | --- |
+| `Identity` | `claimsByTargetId` | `claims` |
+| `Identity` | `claimsByIssuerId` | `claimsIssued` |
+| `Identity` | `assetsByOwnerId` | `assetsOwned` |
+| `Identity` | `venuesByOwnerId` | `venues` |
+| `Identity` | `portfoliosByCustodianId` | `custodiedPortfolios` |
+| `Identity` | `assetTransactionsByFromIdentityId` | `transfersOut` |
+| `Identity` | `assetTransactionsByToIdentityId` | `transfersIn` |
+| `Identity` | `distributionPaymentsByTargetId` | `distributionPayments` |
+| `Identity` | `investmentsByInvestorId` | `investments` |
+| `Identity` | `stosByCreatorId` | `offeringsCreated` |
+| `Identity` | `confidentialAccountsByCreatorId` | `confidentialAccounts` |
+| `Identity` | `confidentialAssetsByCreatorId` | `confidentialAssets` |
+| `Identity` | `secondaryAccounts` | `keys`, filtered to `role: SecondaryKey` and `validToBlockId: { isNull: true }` |
+| `Identity` | `tickerExternalAgentsByCallerId` | `agentOf` |
+| `Asset` | `assetTransactions` | `transactions` |
+| `Asset` | `stosByOfferingAssetId` | `offerings` |
+| `Asset` | `tickerExternalAgents`, `tickerExternalAgentHistories`, `tickerExternalAgentActions` | `agents`, `agentHistory`, `agentActions` |
+| `Portfolio` | `assetTransactionsByFromPortfolioId` | `transfersOut` |
+| `Portfolio` | `assetTransactionsByToPortfolioId` | `transfersIn` |
+| `Instruction` | `assetTransactions` | `transfers` |
+| `Distribution` | `distributionPayments` | `payments` |
+| `Venue` | `stos` | `offerings` |
+
+### New collections
+
+- **`Account`:** `keyAssignments`, `holdings`, `legsOut`, `legsIn`, `transfersOut`, `transfersIn`, `polyxEntries`, `stakingEvents`, `validatorEras`, `validatorSlashes`, `authorizationsReceived`, `signerOf`, `subsidiesPaid`, `subsidiesReceived`, `allowancesGranted`, `allowancesReceived`, `nftApprovalsGranted`, `nftApprovalsReceived`, `nftOperatorApprovalsGranted`, `nftOperatorApprovalsReceived`
+- **`Identity`:** `keys`, `holdings`, `instructionParties`, `authorizationsReceived`, `agentGroups`, `polyxEntries`, `distributions`
+- **`Asset`:** `holdings`, `nfts`, `metadata`, `distributions`, `corporateActions`, `checkpoints`, `checkpointSchedules`, `ballots`, `statTypes`, `transferCompliances`, `transferComplianceExemptions`, `agentGroups`, `fundings`, `allowances`, `nftApprovals`, `nftOperatorApprovals`
+- **`Portfolio`:** `holdings`, `legsOut`, `legsIn`
+- **`AssetHolder`:** `holdings`
+- **`Leg`:** `offChainReceipts`
+- **`Sto`:** `investments`
+- **`Extrinsic`:** `events`
+- **`ConfidentialAccount`:** `mediatorOf`
+- **`ConfidentialAsset`:** `encryptionKeys`, `mediators`
+- **`ConfidentialEncryptionKey`:** `accounts`, `assets`, `recipients`, `receivedKeys`
+- **`ConfidentialLeg`:** `accountStateUpdates`
+
+---
+
+## SubQuery v20.0.0 - Query Migration
+
+Each section shows a common v19.7.1 query and its v20.0.0 replacement. Every v20.0.0 query on this page has been run against a v20.0.0 index of Testnet. For the full list of changes, see [Schema Changes](./030-schema-changes.mdx).
+
+### When a row was created
+
+v19.7.1 copied the block, time and event index onto each entity. v20.0.0 links to the event instead.
+
+```graphql title="v19.7.1"
+query AssetCreated($assetId: String!) {
+  assets(filter: { id: { equalTo: $assetId } }) {
+    nodes {
+      ticker
+      eventIdx
+      createdBlock {
+        blockId
+        datetime
+      }
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query AssetCreated($assetId: String!) {
+  assets(filter: { id: { equalTo: $assetId } }) {
+    nodes {
+      ticker
+      createdEvent {
+        eventIdx
+        block {
+          blockId
+          datetime
+        }
+        extrinsic {
+          extrinsicIdx
+        }
+      }
+    }
+  }
+}
+```
+
+Order chronologically with `orderBy: [CREATED_EVENT_ID_ASC]` or `[CREATED_EVENT_ID_DESC]` where you used `CREATED_BLOCK_ID_*`. To find the rows created in a block, filter through the event: `createdEvent: { block: { blockId: { equalTo: 123 } } }`.
+
+### POLYX history of an account
+
+A `PolyxTransaction` row had a sender and a receiver, so an account's history needed an `or` across both. A `PolyxEntry` belongs to one account, and its sign gives the direction.
+
+```graphql title="v19.7.1"
+query PolyxHistory($address: String!) {
+  polyxTransactions(
+    filter: { or: [{ address: { equalTo: $address } }, { toAddress: { equalTo: $address } }] }
+    orderBy: [CREATED_BLOCK_ID_DESC]
+    first: 10
+  ) {
+    nodes {
+      address
+      toAddress
+      amount
+      type
+      callId
+      memo
+      datetime
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query PolyxHistory($address: String!) {
+  polyxEntries(
+    filter: { accountId: { equalTo: $address } }
+    orderBy: [CREATED_EVENT_ID_DESC]
+    first: 10
+  ) {
+    nodes {
+      movementId
+      kind
+      direction
+      pool
+      amount
+      counterpartyAddress
+      freeAfter
+      memo
+      callId
+      createdEvent {
+        block {
+          blockId
+          datetime
+        }
+      }
+    }
+  }
+}
+```
+
+- `amount` is signed: negative for a debit and positive for a credit. Use `amountAbs` for the unsigned value.
+- `kind` (`Transfer`, `Fee`, `StakingReward`, `Slash`, `Hold`, `Release` and others), `direction` and `pool` replace `type: BalanceTypeEnum`.
+- Entries of one movement share `movementId`. A transfer writes a debit on the sender and a credit on the receiver.
+- Fees are entries with `kind: Fee`, charged to the account that actually paid, which may be a subsidiser.
+
+### POLYX balance of an account
+
+v19.7.1 had no balance entity. v20.0.0 keeps one per account, matched to chain balances:
+
+```graphql title="v20.0.0"
+query Balance($address: String!) {
+  accountBalance(id: $address) {
+    free
+    reserved
+    frozen
+    transferable
+    bonded
+    total
+    locks
+    holds
+  }
+}
+```
+
+`locks` and `holds` are JSON lists (`[{ lockId, amount, reasons }]` and `[{ reason, amount }]`). Add `blockHeight: "<block>"` to read the balance as it was at a past block.
+
+### Secondary keys of an identity
+
+```graphql title="v19.7.1"
+query SecondaryKeys($did: String!) {
+  identity(id: $did) {
+    secondaryAccounts {
+      nodes {
+        address
+        permissions {
+          assets
+          portfolios
+          transactions
+          transactionGroups
+        }
+      }
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query SecondaryKeys($did: String!) {
+  identityKeys(
+    filter: {
+      identityId: { equalTo: $did }
+      role: { equalTo: SecondaryKey }
+      validToBlockId: { isNull: true }
+    }
+  ) {
+    nodes {
+      accountId
+      permissions
+      validFromBlock {
+        blockId
+      }
+    }
+  }
+}
+```
+
+Leave out the `validToBlockId` filter to include keys that have been removed. Leave out the `role` filter to include the primary key.
+
+### Identity history of a key
+
+`AccountHistory` is replaced by the key's `IdentityKey` rows, one per membership:
+
+```graphql title="v19.7.1"
+query KeyHistory($address: String!) {
+  accountHistories(filter: { account: { equalTo: $address } }) {
+    nodes {
+      identity
+      eventId
+      permissions
+      datetime
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query KeyHistory($address: String!) {
+  identityKeys(filter: { accountId: { equalTo: $address } }, orderBy: [CREATED_EVENT_ID_ASC]) {
+    nodes {
+      identityId
+      role
+      addedReason
+      removedReason
+      validFromBlock {
+        blockId
+      }
+      validToBlock {
+        blockId
+      }
+    }
+  }
+}
+```
+
+For just the current role, read `Account.keyRole`.
+
+### Asset balances by portfolio and account
+
+`AssetHolder` is still the per-identity total, and the `assetHolders` queries keep working. `Holding` is new and gives the balance per portfolio, or per account for v8 account-level holders:
+
+```graphql title="v20.0.0"
+query PortfolioBalances($did: String!) {
+  holdings(filter: { identityId: { equalTo: $did }, amount: { greaterThan: "0" } }) {
+    nodes {
+      assetId
+      holderKind
+      portfolioId
+      accountId
+      amount
+      frozen
+    }
+  }
+}
+```
+
+### NFTs held by an identity
+
+`NftHolder` kept an array of ids per identity. v20.0.0 has one `Nft` row per token, linked to the holding it sits in:
+
+```graphql title="v19.7.1"
+query HeldNfts($did: String!, $assetId: String!) {
+  nftHolders(filter: { identityId: { equalTo: $did }, assetId: { equalTo: $assetId } }) {
+    nodes {
+      nftIds
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query HeldNfts($did: String!, $assetId: String!) {
+  nfts(
+    filter: { assetId: { equalTo: $assetId }, holding: { identityId: { equalTo: $did } } }
+    orderBy: [NFT_ID_ASC]
+  ) {
+    nodes {
+      nftId
+      holding {
+        portfolioId
+        accountId
+      }
+    }
+  }
+}
+```
+
+For a count per collection, read `AssetHolder.nftCount` or `Holding.nftCount`.
+
+### Movements between an identity's own portfolios
+
+```graphql title="v19.7.1"
+query PortfolioMovements($portfolioId: String!) {
+  portfolioMovements(
+    filter: { or: [{ fromId: { equalTo: $portfolioId } }, { toId: { equalTo: $portfolioId } }] }
+    orderBy: [CREATED_BLOCK_ID_DESC]
+  ) {
+    nodes {
+      assetId
+      fromId
+      toId
+      amount
+      nftIds
+      memo
+      type
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query PortfolioMovements($portfolioId: String!) {
+  assetTransactions(
+    filter: {
+      isInternalTransfer: { equalTo: true }
+      or: [{ fromPortfolioId: { equalTo: $portfolioId } }, { toPortfolioId: { equalTo: $portfolioId } }]
+    }
+    orderBy: [CREATED_EVENT_ID_DESC]
+  ) {
+    nodes {
+      assetId
+      fromPortfolioId
+      toPortfolioId
+      amount
+      nftIds
+      memo
+      createdEvent {
+        block {
+          datetime
+        }
+      }
+    }
+  }
+}
+```
+
+A fungible movement has `amount` set and `nftIds` null. An NFT movement has the opposite. This replaces `PortfolioMovementTypeEnum`.
+
+### Events that involve an asset, identity or account
+
+v19.7.1 matched on positional argument columns such as `eventArg_0`, and the column holding a given value differed from event to event. v20.0.0 files every event under what it involves, at any depth of its arguments:
+
+```graphql title="v20.0.0"
+query AssetEvents($refs: JSON!) {
+  events(filter: { refs: { contains: $refs } }, orderBy: [ID_DESC], first: 10) {
+    nodes {
+      moduleId
+      eventId
+      args
+      block {
+        blockId
+        datetime
+      }
+    }
+  }
+}
+```
+
+```json title="Variables"
+{ "refs": ["asset:0x286ee1bf0f808ac19e26f00cd35b3e33"] }
+```
+
+A ref is `kind:value`: `identity:0x…`, `account:5…`, `asset:0x…`, `ticker:ABC` or `portfolio:<did>/<number>`. Declare the variable as `JSON`, because `refs` is a JSON column.
+
+### Filtering on an event argument
+
+To match a particular argument value, filter `args` with `contains`. `args` is not indexed, so an `args` filter must come with `moduleId` and `eventId` filters, which limit the scan to that event's rows:
+
+```graphql title="v20.0.0"
+query AssetBalanceUpdates($assetId: String!) {
+  events(
+    filter: {
+      moduleId: { equalTo: asset }
+      eventId: { equalTo: AssetBalanceUpdated }
+      args: { contains: { assetId: $assetId } }
+    }
+    orderBy: [ID_DESC]
+    first: 10
+  ) {
+    nodes {
+      specVersionId
+      args
+    }
+  }
+}
+```
+
+The keys in `args` are the event's field names in the runtime that emitted it, so an event whose fields were renamed between runtimes has different keys before and after the upgrade. See [Event and call arguments](./050-data-changes.mdx#event-and-call-arguments).
+
+### Agents of an asset
+
+```graphql title="v19.7.1"
+query AgentOf($did: String!) {
+  tickerExternalAgents(filter: { callerId: { equalTo: $did } }) {
+    nodes {
+      assetId
+      datetime
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query AgentOf($did: String!) {
+  assetAgents(filter: { identityId: { equalTo: $did } }) {
+    nodes {
+      assetId
+      createdEvent {
+        block {
+          datetime
+        }
+      }
+    }
+  }
+}
+```
+
+### An identity's claims
+
+```graphql title="v19.7.1"
+query Claims($did: String!) {
+  identity(id: $did) {
+    primaryAccount
+    claimsByTargetId(filter: { revokeDate: { isNull: true } }) {
+      nodes {
+        type
+        issuerId
+        scope
+        expiry
+      }
+    }
+    claimsByIssuerId {
+      totalCount
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query Claims($did: String!) {
+  identity(id: $did) {
+    primaryAccountId
+    claims(filter: { revokeDate: { isNull: true } }) {
+      nodes {
+        type
+        issuerId
+        scope
+        expiry
+      }
+    }
+    claimsIssued {
+      totalCount
+    }
+  }
+}
+```
+
+`primaryAccount` is now an `Account` relation, so the address is `primaryAccountId`. The claim counts can be higher than in v19.7.1, because claims from different issuers are no longer merged. See [Claims](./050-data-changes.mdx#claims).
+
+### A settlement instruction
+
+Instruction ids are zero-padded to 10 digits, and parties, legs and affirmations link to identities, portfolios and accounts:
+
+```graphql title="v19.7.1"
+query Instruction($id: String!) {
+  instruction(id: $id) {
+    status
+    legs {
+      nodes {
+        legIndex
+        assetId
+        from
+        fromPortfolio
+        to
+        toPortfolio
+        amount
+      }
+    }
+    affirmations {
+      nodes {
+        identity
+        portfolios
+        isMediator
+        status
+      }
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query Instruction($id: String!) {
+  instruction(id: $id) {
+    status
+    rejectedById
+    legs {
+      nodes {
+        legIndex
+        assetId
+        ticker
+        fromId
+        fromPortfolioId
+        toId
+        toPortfolioId
+        amount
+      }
+    }
+    affirmations {
+      nodes {
+        identityId
+        portfolioId
+        accountId
+        isMediator
+        status
+        isAutomaticallyAffirmed
+      }
+    }
+  }
+}
+```
+
+```json title="Variables"
+{ "id": "0000014958" }
+```
+
+- An affirmation is one row per holder. It is created `Pending` with the instruction, and a withdrawal sets it back to `Pending`.
+- A rejection doesn't write an affirmation. It sets `Instruction.rejectedBy` and `rejectedBySigner`.
+- An off-chain leg has a null `assetId` and its ticker in `ticker`.
+
+### Staking rewards over a period
+
+`StakingEvent` keeps its `datetime`, so a date range needs no join to the block. The stash is now a relation, so filter on `stashId`:
+
+```graphql title="v19.7.1"
+query StakingRewards($stash: String!, $from: Datetime!, $to: Datetime!) {
+  stakingEvents(
+    filter: {
+      stashAccount: { equalTo: $stash }
+      eventId: { in: [Reward, Rewarded] }
+      datetime: { greaterThanOrEqualTo: $from, lessThan: $to }
+    }
+    orderBy: [DATETIME_ASC]
+    first: 100
+  ) {
+    nodes {
+      amount
+      datetime
+      rewardDestinationAccount
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query StakingRewards($stash: String!, $from: Datetime!, $to: Datetime!) {
+  stakingEvents(
+    filter: {
+      stashId: { equalTo: $stash }
+      eventId: { in: [Reward, Rewarded] }
+      datetime: { greaterThanOrEqualTo: $from, lessThan: $to }
+    }
+    orderBy: [DATETIME_ASC]
+    first: 100
+  ) {
+    nodes {
+      amount
+      datetime
+      rewardDestinationAccountId
+      validatorId
+      eraIndex
+    }
+  }
+}
+```
+
+Filter on `stashId` or `identityId` along with `datetime`. The date is indexed together with each of those, not on its own.
+
+### Open proposals of a multisig
+
+An expired proposal stays `Active`, so compare `expiresAt` with the current time as well as filtering on the status:
+
+```graphql title="v19.7.1"
+query OpenProposals($multisig: String!) {
+  multiSigProposals(
+    filter: { multisigId: { equalTo: $multisig }, status: { equalTo: "Active" } }
+  ) {
+    nodes {
+      proposalId
+      approvalCount
+      params
+      datetime
+    }
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query OpenProposals($multisig: String!, $now: Datetime!) {
+  multiSigProposals(
+    filter: {
+      multisigId: { equalTo: $multisig }
+      status: { equalTo: "Active" }
+      or: [{ expiresAt: { isNull: true } }, { expiresAt: { greaterThan: $now } }]
+    }
+    orderBy: [PROPOSAL_ID_ASC]
+  ) {
+    nodes {
+      proposalId
+      approvalCount
+      params
+      expiresAt
+      createdEvent {
+        block {
+          datetime
+        }
+      }
+    }
+  }
+}
+```
+
+Don't `JSON.parse` the `args` of each call in `params`: they are already objects. See [Multisig proposals](./050-data-changes.mdx#multisig-proposals).
+
+### Keys and mediators of a confidential asset
+
+```graphql title="v19.7.1"
+query ConfidentialAssetKeys($confidentialAssetId: String!) {
+  confidentialAsset(id: $confidentialAssetId) {
+    auditors
+    mediators
+  }
+}
+```
+
+```graphql title="v20.0.0"
+query ConfidentialAssetKeys($confidentialAssetId: String!) {
+  confidentialAsset(id: $confidentialAssetId) {
+    encryptionKeys {
+      nodes {
+        encryptionKeyId
+      }
+    }
+    mediators {
+      nodes {
+        accountId
+      }
+    }
+  }
+}
+```
+
+`encryptionKeys` holds the auditors' and the mediators' keys together.
+
+### Confidential account state updates
+
+From chain v8.2.1, each new confidential account state has a row with the action that produced it. Every update except a registration also has the nullifier of the state it replaced. A wallet that lost its local state derives its nullifiers and follows them from one update to the next:
+
+```graphql title="v20.0.0"
+query AccountStateUpdates($prefix: Int!) {
+  confidentialAccountStateUpdates(
+    filter: { nullifierPrefix: { equalTo: $prefix } }
+    orderBy: [ID_ASC]
+  ) {
+    nodes {
+      kind
+      nullifier
+      legId
+      amount
+      leaf {
+        leafIndex
+        value
+      }
+    }
+  }
+}
+```
+
+`nullifierPrefix` is the first two bytes of the nullifier, read as a big-endian integer (0 to 65535). Query by prefix and match the full nullifier on the client. Filtering on `nullifier` directly also works, but shows whoever runs the indexer which updates belong to one account.
+
+---
+
+## SubQuery v20.0.0 - Data Changes
+
+These changes keep a field's name but change what it holds. A query that still runs against v20.0.0 can return different values, so check this list for every field you read.
+
+### Event and call arguments
+
+`Event.args` and `Extrinsic.args` replace `Event.attributesTxt`, `Event.eventArg_0`–`eventArg_3` and `Extrinsic.paramsTxt`. They hold every argument in one canonical JSON encoding, keyed by name. This is not `toHuman()` text:
+
+| Value | Encoding |
+| --- | --- |
+| Integers, balances | Decimal strings in base units, never JSON numbers (`"1000000"` is 1 POLYX) |
+| Moments | Decimal strings of milliseconds. Call `Number()` before `new Date()`. |
+| Accounts | SS58 addresses |
+| Identities, asset ids, hashes, memos, other fixed-size bytes | `0x` hex |
+| Tickers | Text without trailing NUL padding, or `0x` hex when not text |
+| Bytes and text | Text when valid UTF-8 without NULs, otherwise `0x` hex |
+| Structs | Objects keyed by camelCase field name |
+| Tuples, lists, sets | Arrays |
+| Enums | `{ "Variant": value }`, or the bare variant name when it carries no value |
+| Options | The value, or `null` |
+| Results | `{ "ok": value }` or `{ "err": value }` |
+| Maps | Arrays of `[key, value]` pairs |
+| Calls | `{ "section", "method", "args" }` |
+
+Points to watch:
+
+- **Keys follow the runtime that emitted the event.** Each event's fields are named as that runtime's metadata names them, so a field renamed in an upgrade has a different key before and after it. An event whose fields have no names in any runtime is keyed by position (`"0"`, `"1"`, …).
+- **Arguments hold the chain's values, not the index's ids.** For example, an `instructionId` inside `args` is `"14958"`, while the `Instruction` row's id is `"0000014958"`. See [Padded ids](#padded-ids).
+- **`args` is null when an argument didn't decode as its declared type.** An `IndexerAnomaly` row records which argument failed.
+- **To find an entity's events, use `Event.refs`, not `args`.** `refs` is indexed. `args` is not, so an `args` filter must also filter on `moduleId` and `eventId` (and, on `Extrinsic`, `callId`). See the [example](./040-query-migration.mdx#filtering-on-an-event-argument).
+
+The special-purpose `Event` columns are gone too. Read the equivalent value from `args`:
+
+| v19.7.1 column | v20.0.0 |
+| --- | --- |
+| `claimType`, `claimScope`, `claimIssuer`, `claimExpiry` | `args` of the identity claim events, or the `Claim` row |
+| `corporateActionTicker` | `refs` (`asset:` / `ticker:`), or the `CorporateAction` row |
+| `fundraiserOfferingAsset` | `refs`, or the `Sto` row |
+| `transferTo` | `args`, or the `AssetTransaction` / `PolyxEntry` row |
+
+### Padded ids
+
+`Instruction`, `Venue`, `Proposal` and `Authorization` ids are zero-padded to 10 digits, so that ordering by id is numeric: `"0000014712"`, not `"14712"`. Any filter or lookup on these ids must use the padded form, including relation ids such as `Leg.instructionId` and `ProposalVote.proposalId`. Pad user input with `id.padStart(10, "0")`.
+
+`Investment.stoId` is now the offering's id, `asset/number`, instead of the offering's number alone.
+
+### Claims
+
+- **A claim's id includes its issuer.** Claims from different trusted issuers with the same target, type and scope are separate rows. v19.7.1 merged them, so claim counts can rise. Re-issuing a claim replaces the row it re-issues.
+- **A Custom claim without a scope** has a null `scope` and the id `target/issuer/Custom/<customClaimTypeId>`.
+- **From chain v7.0, an asset-scoped claim's `scope.value` is the asset id**, as the chain holds it, not the ticker. Read the asset from `scope.assetId`.
+- **`InvestorUniqueness`, `InvestorUniquenessV2` and `NoData` claims are not indexed.** The v6.0 upgrade deleted them from the chain.
+- **Claims from the genesis config are indexed.** A revoked claim keeps the time it was revoked in `revokeDate`.
+- Compliance requirements are stored in one form whatever runtime set them, and are replaced when changed. A claim condition's value is stored as text. 5.0's transfer managers are recorded as transfer conditions, and two conditions that share a statistic are kept as separate rows.
+
+### Memos and text
+
+- **Memos are decoded as UTF-8.** Non-ASCII text now decodes correctly. A memo that is binary, or contains a NUL or control character, is the `0x`-prefixed hex of all 32 bytes. This applies to every memo column, including those on `AssetTransaction`, `PolyxEntry`, `Instruction` and `ConfidentialSettlement`. In event and call `args`, memos stay as hex.
+- **Text set before metadata v14 keeps its spaces.** Asset names, document names and similar text are stored as the chain holds them, whichever runtime set them.
+- **An asset created with no funding round name** has `fundingRound: ""`.
+
+### POLYX
+
+- **The same staking event name means a lock before v8 and a hold after it.** Before v8 the indexer derives the staking lock from `staking.ledger.total`. From v8 it reads hold reasons, and the legacy staking lock is dropped when v8 stops freezing it.
+- **Fees are charged to the account the runtime charged.** That includes a subsidiser, found among every subsidy offer its user had. Fees before runtime 5.4.0, which the chain took without an event, are reconstructed as that runtime computed them.
+- **Slashes credit their reporters' share.** Treasury disbursements debit the treasury pallet account. A transfer on hold is booked into the destination's free balance.
+- **`BridgeEvent.amount` is in base units**, as every other POLYX amount is. v19.7.1 stored whole POLYX and dropped the fraction, so a bridged 10,669.55599 POLYX was `10669` and is now `10669555990`. Divide by 1,000,000 to show POLYX.
+- **A write with no event of its own**, such as a fee taken without an announcement, takes the extrinsic's closing `ExtrinsicSuccess` or `ExtrinsicFailed` event as its `createdEvent`.
+
+### Identities, keys and permissions
+
+- **Permissions are stored in one form whatever runtime set them.** Rows from before chain v7.0 hold the map form: `IdentityKey.permissions.transactions`, `AgentGroup.permissions`, the `data` of `JoinIdentity` and `RotatePrimaryKeyToSecondary` authorizations, and the permissions of every built-in group in `AssetAgentHistory`.
+- **Account rows survive key changes.** A bare account is linked to the identity its key record names. An account first seen on a ledger, election or Ethereum transaction path is created by the event that reached it.
+- **Child identities are retired at the v8 boundary.** The `ChildIdentity` entity is removed.
+- **An authorization targets either an identity (`to`) or an account (`toAccount`).** The targeted account is created if it doesn't exist. An offer ends when the chain no longer holds it, and `AuthorizationRetryLimitReached` is indexed as `RetryLimitReached`.
+- **The POLYX limit in an `AddRelayerPayingKey` authorization's `data`** is a decimal string in base units. v19.7.1 gave a number, or hex for large limits.
+- **A portfolio's custodian is cleared** once custody returns to the owner.
+
+### Settlement
+
+- **An instruction has one party per identity.** An account-level holder is recorded under its identity's party, not as a party of its own. A holder with no identity is reported as an `IndexerAnomaly` rather than made a party.
+- **`InstructionAffirmation` is one row per holder.** It is created `Pending` with the instruction, holds the holder in `portfolioId` or `accountId`, and returns to `Pending` on a withdrawal. A mediator's row has the id `instructionId/mediator/did` and stays, as `Pending`, when withdrawn.
+- **A rejection writes no affirmation.** Read `Instruction.rejectedBy` and `rejectedBySigner`. `AffirmStatusEnum.Rejected` is removed.
+- **`InstructionEvent.identity` is the caller** for affirm, withdraw and automatic-affirm events.
+- **Behaviour of earlier runtimes is recorded as it happened.** Instructions that runtimes before 6.0 failed without an event are failed. Receivers that 6.0 pre-approved without an event are recorded as automatically affirmed. Each pre-v6 transfer is filed under its own instruction, and a pre-6.0 leg whose ticker is not an asset is off-chain.
+- **A new venue has the signers it was created with.**
+
+### Assets and holdings
+
+- **`Asset.holderCount` counts NFT collection holders too.**
+- **Asset ids are normalised, and `Asset.assetId` is added.** Chain v7.0's migration from tickers to asset ids is applied to asset ids, claims, ticker links, authorizations and permission maps as the chain holds them. A ticker reservation follows its registration through the asset's creation and owners.
+- **NFT controller transfers from chain v8.1.3** are labelled `ControllerTransferTo` when the chain's next event says so.
+- **A pre-v6 over-debit is applied as the chain applied it.**
+- **Funding totals:** from chain v6, `Funding.totalFundingAmount` is the running total of the round, summed from its earlier `Funding` rows. On a seeded index it counts from the start block.
+- **Offering amounts:** `Sto.tiers` holds `price`, `remaining` and `total` as decimal strings (`"123"`, not `"123n"`). An investment is taken from the offering's tiers, and `raisingAsset` is null for an off-chain raising asset, whose ticker is in `raiseToken` / `raisingTicker`.
+- **A distribution's remaining amount falls** as benefits are claimed.
+- **Distribution tax and payments match what the chain paid.** Withheld tax is rounded to the nearest base unit, not down. From chain v5.0, `DistributionPayment.amountAfterTax` is rounded down to a whole unit when the currency is indivisible, so a benefit of 10 units taxed at 1% is `9000000`, not `9900000`.
+- **A repeated NFT id is listed once** in the `AssetTransaction` of a move within one identity.
+- **Agents:** an asset's creator is its Full agent, both before chain v3.2, which emitted no event, and later unless the creating extrinsic says otherwise. From chain v7.4, an asset's previous owner leaves its agents. Holder freezes, forced transfers and ticker links are recorded as agent actions.
+
+### Governance, multisigs and staking
+
+- **`MultiSig.creator` is separate from its admin**, and `creator` and `creatorAccount` are nullable. Chain v7.0's and v8.0's multisig migrations are applied, and a signer stays invited while an offer of its place stands.
+- **A community PIP's deposit counts as its proposer's aye vote.** `Proposal.owner` is nullable. The deposit itself is the chain storage `pips.deposits(pipId, proposer)`.
+- **`StakingEvent` gains `eraIndex` and `validator`.** A staking reward records which validator's payout paid it. A CDD-expiry unbond takes its identity from the stash.
+- **A reward paid to a `Controller` payee names the account.** From chain v8.0, `StakingEvent.rewardDestinationAccountId` is the controller that was paid. v19.7.1 left it null.
+- **Bonded and unbonding amounts** are in `AccountBalance.bonded`. Unbonding chunks, controller, payee and validator preferences are not copied into the index. Read them from the chain.
+
+### Multisig proposals
+
+**Parameters.** `MultiSigProposal.params` is in the [canonical encoding](#event-and-call-arguments), not `toHuman()` text:
+
+| Value | v19.7.1 | v20.0.0 |
+| --- | --- | --- |
+| `proposals[].args` | JSON string, snake_case keys: `"{\"value\":\"100,000,000,000,000\"}"` | Object, camelCase keys: `{ "value": "100000000000000" }`. Null if an argument couldn't be decoded. |
+| `expiry` | `"1,760,917,851,000"` | `"1760917851000"`, and as a date in `MultiSigProposal.expiresAt` |
+| Batch proposal | `isBatch: true` | `isBatch: true`, and `batchCall` names the batch call, such as `batch_all` |
+| Bridge proposal | Every transaction in the extrinsic, in `bridge` | Its own transaction only, as a `bridge.handle_bridge_tx` call in `proposals`. `isBridge` is true and `isBatch` is false. |
+
+`proposals` is null when the indexer can't tell which call made the proposal. An `IndexerAnomaly` row records why.
+
+**Status.**
+
+- **`Invalidated` is new.** From chain v7.0, adding or removing a signer, or changing the signatures required, stops all voting on the multisig's existing proposals. v19.7.1 left those proposals `Active`.
+- **`Approved` is removed.** From chain v7.0 a proposal is executed as soon as it is approved, so it goes straight to `Success` or `Failed`.
+- **An expired proposal stays `Active`**, because the chain emits no event when it expires. A proposal is open while it is `Active` and `expiresAt` is null or in the future. See the [example](./040-query-migration.mdx#open-proposals-of-a-multisig).
+- **`failureReason` says why an execution failed**, as `{ errorType, details }`. It is null for proposals executed before chain v7.0, which didn't report the error.
+
+### EVM transactions
+
+`EvmTransaction.revertReason` names the error: `{ "errorType": "identity.AlreadyLinked", "details": "One secondary or primary key can only belong to one DID" }`. v19.7.1 held the undecoded error as JSON text, such as `{"Module":{"index":"7","error":"0x00000000"}}`.
+
+### Confidential assets
+
+- **Auditor and mediator keys are one set.** `ConfidentialAsset.encryptionKeys` holds every key the asset's new legs are encrypted to, and the chain doesn't record which key belongs to an auditor and which to a mediator. `mediators` lists the accounts that must affirm. Both are the asset's current values. Existing settlements keep the keys they were created with.
+- **Account state updates are indexed from chain v8.2.1.** There are no `ConfidentialAccountStateUpdate` rows for earlier account states. See the [example](./040-query-migration.mdx#confidential-account-state-updates).
+- **Some chain v8.2 events are stored as events only.** Per-NFT freezes (`NFTsFrozenStatusUpdated`), confidential asset freezes (`AssetFrozen`, `AssetUnfrozen`), required claims (`RequiredClaimSet`, `RequiredClaimRemoved`) and fee account updates (`FeeAccountStateUpdated`) don't change any other entity. Read them from `events`. The confidential freeze events have the same names as the `asset` pallet's, so filter on `moduleId` too.
+
+### Coverage of seeded indexes
+
+An index started after genesis has no history before its start block, so lifetime totals such as `AccountBalance.totalReceived` are counted from the start block. Facts the chain doesn't keep, such as who created a row, are empty on seeded rows. `IndexOrigin.relativeFields` lists every such field. See [Running the Indexer](./020-running-the-indexer.mdx#from-a-later-block-seeded-start).
+
+---
+
+## SubQuery Changelogs
+
+These changelogs document changes to the [Polymesh SubQuery indexer](/development/tooling/subquery) that its users have to act on: entities and fields that are renamed or removed, values whose meaning or encoding changes, and what an operator must do to upgrade a deployment. They are written for anyone who queries the indexer's GraphQL API directly and for anyone who runs their own indexer.
+
+If you only reach the indexer through the [Polymesh SDK](/sdk-docs/) or the [REST API](/development/tooling/rest-api), upgrade them to a release that supports the indexer version you connect to. Their own changelogs cover any change to their API.
+
+Routine releases, such as bug fixes and new chain support that leave the schema compatible, are described only in the [GitHub release notes](https://github.com/PolymeshAssociation/polymesh-subquery/releases). A release gets a page here when it breaks the schema or needs operators to do something.
+
+### Releases
+
+- **[v19.7.1 → v20.0.0](./v19.7-to-v20.0/)**: the indexer redesign. Every entity records the event that created and last updated it. POLYX is a double-entry ledger matched to chain balances. Asset holdings are kept at portfolio and account level, with one row per NFT. Identity keys are time-bounded memberships. Corporate actions, checkpoints, ballots, eras, validators and slashes are newly indexed. Chain v8.2.1 is supported, including the account state updates that confidential wallets recover from. An index can start from any block. This release breaks the schema in many places and needs a new database, indexed again from genesis or seeded at a start block.
+
+---
+
 ## Bug Bounty Rules, Terms and Conditions
 
 ### Terms & Conditions
@@ -18066,9 +19332,10 @@ This is your hub for building, integrating, and experimenting with the Polymesh 
 
 - **[Node Operator Guide](/developer-resources/validator-node-guide/):** How to run and maintain a Polymesh validator node.
 
-### 📜 Chain Changelogs
+### 📜 Changelogs
 
 - **[Chain Changelogs](/development/changelogs):** Runtime-level breaking changes, new features, and migration guidance for each Polymesh chain release — for exchanges, node operators, and anyone integrating with the chain API directly.
+- **[SubQuery Changelogs](/development/subquery-changelogs):** GraphQL schema changes, data changes, and upgrade guidance for each breaking release of the SubQuery indexer — for anyone querying the indexer directly or running their own.
 
 ### 🏆 Bug Bounty & Security
 

@@ -44,7 +44,7 @@ Privacy and compliance are not in conflict but architected together:
 
 - **Scoped visibility**: Asset issuers designate auditors/mediators with asset-specific decryption capabilities
 - **Dual compliance model**: Retrospective audit access (auditors) and prospective control (mediators)
-- **Receiver affirmation**: Explicit accept/reject authority prevents forced asset delivery, aligning with securities regulations
+- **Receiver affirmation**: Receivers must explicitly accept a transfer, which prevents forced asset delivery, aligning with securities regulations
 
 ## System Architecture
 
@@ -111,7 +111,7 @@ flowchart TB
 This architecture achieves privacy through strategic separation:
 
 1. **What chain validators verify**: Proof validity, nullifier uniqueness, accumulator membership, sufficient balance (cryptographically hidden)
-2. **What chain validators never learn**: Specific account identities, transaction amounts, asset types, sender/receiver linkage
+2. **What chain validators never learn from a settlement**: The accounts involved, transaction amounts, sender/receiver linkage, and the asset type unless a leg chooses to reveal it. Asset creation, account-asset registration and minting are public; see [Asset Operations](/confidential-assets/asset-operations)
 3. **What compliance sees**: Only asset-specific legs they're authorized for, through encrypted payloads
 
 The curve-tree roots act as a "compressed representation" of all valid account states—validators can verify state transitions against these roots without examining individual account details.

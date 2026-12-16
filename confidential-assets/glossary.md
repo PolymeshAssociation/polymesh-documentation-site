@@ -12,7 +12,7 @@ This glossary defines terms used across the Confidential Assets documentation.
 
 Encrypts settlement payloads (e.g., leg details) so only designated parties can read them.
 
-**Key-privacy is a protocol requirement.** Standard encryption hides the message content but may leak which public key was used. Polymesh publishes an on-chain record mapping each asset type to its designated auditor/mediator keys. If a ciphertext revealed which key was used, an observer could reference this mapping to identify the asset type being transacted. The protocol mandates key-privacy-preserving encryption so that ciphertexts do not leak which auditor key was used, maintaining asset-type confidentiality.
+**Key-privacy is a protocol requirement.** Standard encryption hides the message content but may leak which public key was used. Polymesh publishes an on-chain record mapping each asset type to its designated auditor/mediator keys. If a ciphertext revealed which key was used, an observer could reference this mapping to identify the asset type being transacted. The protocol mandates key-privacy-preserving encryption so that ciphertexts do not leak which auditor key was used, maintaining asset-type confidentiality. Key-privacy hides which keys a leg was encrypted to, not how many: see [What a hidden leg still shows](/confidential-assets#what-a-hidden-leg-still-shows).
 
 ### Commitment Schemes
 
@@ -72,7 +72,7 @@ The party that creates a settlement and publishes the encrypted legs and a settl
 
 ### Affirmation
 
-An explicit accept/reject decision recorded on-chain by a counterparty (sender/receiver) or by a mediator when required.
+An explicit decision recorded on-chain: the sender and receiver affirm their leg, and a mediator, when required, affirms or rejects it. A sender or receiver can revert an affirmation before the settlement executes.
 
 In the implementation you'll see proof types like `SenderAffirmationProof`, `ReceiverAffirmationProof`, and `MediatorAffirmationProof`.
 
