@@ -8,7 +8,7 @@
 
 
 <script>window.__COPY_PAGE_BUTTON_OPTIONS__={customStyles:{},enabledActions:["copy","view","chatgpt","claude","perplexity","gemini"],generateMarkdownRoutes:!1,markdownUrl:!0,placement:"auto",mcpServer:null,id:"default"}</script><link rel="stylesheet" href="/polymesh-documentation-site/assets/css/styles.1f85c761.css">
-<script src="/polymesh-documentation-site/assets/js/runtime~main.f982c8f9.js" defer="defer"></script>
+<script src="/polymesh-documentation-site/assets/js/runtime~main.21783004.js" defer="defer"></script>
 <script src="/polymesh-documentation-site/assets/js/main.2a14c726.js" defer="defer"></script>
 </head>
 <body>
@@ -105,6 +105,7 @@
 <p>Important points about the paying identity:</p>
 <ul>
 <li class="">It is automatically set to the creator&#x27;s identity when the multisig is created</li>
+<li class="">It is separate from the identity the multisig is linked to. It does not change when the multisig leaves an identity or joins another one, and keeps paying until it is removed</li>
 <li class="">It can be removed either by:<!-- -->
 <ul>
 <li class="">The multisig itself using <code>multisig::remove_payer</code></li>
@@ -124,7 +125,7 @@
 <li class="">The new identity must issue then issue a <code>JoinIdentity</code> authorization to the multisig</li>
 <li class="">The multisig must accept this authorization using the specific extrinsic <code>multisig::approve_join_identity</code></li>
 </ol>
-<div class="theme-admonition theme-admonition-important admonition_xJq3 alert alert--info"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 14 16"><path fill-rule="evenodd" d="M7 2.3c3.14 0 5.7 2.56 5.7 5.7s-2.56 5.7-5.7 5.7A5.71 5.71 0 0 1 1.3 8c0-3.14 2.56-5.7 5.7-5.7zM7 1C3.14 1 0 4.14 0 8s3.14 7 7 7 7-3.14 7-7-3.14-7-7-7zm1 3H6v5h2V4zm0 6H6v2h2v-2z"></path></svg></span>important</div><div class="admonitionContent_BuS1"><p>Multisigs must use <code>multisig::approve_join_identity</code> instead of the standard <code>identity::join_identity_as_key</code> when accepting a join identity authorization. This ensures transaction fees are handled correctly, as a multisig that is not attached to an identity cannot pay for its own transactions.</p></div></div>
+<div class="theme-admonition theme-admonition-important admonition_xJq3 alert alert--info"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 14 16"><path fill-rule="evenodd" d="M7 2.3c3.14 0 5.7 2.56 5.7 5.7s-2.56 5.7-5.7 5.7A5.71 5.71 0 0 1 1.3 8c0-3.14 2.56-5.7 5.7-5.7zM7 1C3.14 1 0 4.14 0 8s3.14 7 7 7 7-3.14 7-7-3.14-7-7-7zm1 3H6v5h2V4zm0 6H6v2h2v-2z"></path></svg></span>important</div><div class="admonitionContent_BuS1"><p>Multisigs must use <code>multisig::approve_join_identity</code> instead of the standard <code>identity::join_identity_as_key</code> when accepting a join identity authorization. With <code>multisig::approve_join_identity</code>, the primary key of the identity that issued the authorization pays the signers&#x27; transaction fees, rather than the multisig or its paying identity.</p></div></div>
 <p>This process can be optimized by using Polymesh&#x27;s batching functionality to combine leaving the current identity and joining the new identity into a single atomic transaction using <code>utility::batch</code>. This approach is recommended when the <code>JoinIdentity</code> authorization request can be obtained before the multisig needs to leave its current identity.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="multisig-proposals">Multisig Proposals<a href="#multisig-proposals" class="hash-link" aria-label="Direct link to Multisig Proposals" title="Direct link to Multisig Proposals" translate="no">​</a></h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="proposal-creation">Proposal Creation<a href="#proposal-creation" class="hash-link" aria-label="Direct link to Proposal Creation" title="Direct link to Proposal Creation" translate="no">​</a></h3>

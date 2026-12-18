@@ -1137,7 +1137,10 @@ The primary key can modify permissions for any secondary key at any time:
 - Secondary keys cannot add other secondary keys directly without explicit `add_authorization` permission
 - There's a limit to the complexity and number of permissions that can be assigned
 - Secondary keys can voluntarily leave an identity but cannot modify their own permissions
-- Frozen secondary keys cannot perform any operations until unfrozen by the primary key
+- Frozen secondary keys cannot act for the identity until unfrozen by the primary key. Freezing has limits:
+  - It does not affect what a key can do in its own right. A frozen key can still transfer the POLYX in its own account, and accept a primary key rotation authorization addressed to it
+  - It does not cancel authorizations or allowances created before the freeze
+  - If you no longer trust a key, also revoke any pending authorizations you do not want with `identity::remove_authorization`, and remove the key with `identity::remove_secondary_keys`. Removal fails with `identity::AccountKeyIsBeingUsed` while the key is still in use, for example while it holds assets
 
 **Primary Key Exclusive Functions:**
 
@@ -1496,6 +1499,7 @@ In either case, the paying key must have sufficient POLYX to submit and execute 
 Important points about the paying identity:
 
 - It is automatically set to the creator's identity when the multisig is created
+- It is separate from the identity the multisig is linked to. It does not change when the multisig leaves an identity or joins another one, and keeps paying until it is removed
 - It can be removed either by:
   - The multisig itself using `multisig::remove_payer`
   - The **paying identity's primary key** using `multisig::remove_payer_via_payer`
@@ -1520,7 +1524,7 @@ When a multisig needs to move from one identity to another, there is a specific 
 3. The multisig must accept this authorization using the specific extrinsic `multisig::approve_join_identity`
 
 :::important
-Multisigs must use `multisig::approve_join_identity` instead of the standard `identity::join_identity_as_key` when accepting a join identity authorization. This ensures transaction fees are handled correctly, as a multisig that is not attached to an identity cannot pay for its own transactions.
+Multisigs must use `multisig::approve_join_identity` instead of the standard `identity::join_identity_as_key` when accepting a join identity authorization. With `multisig::approve_join_identity`, the primary key of the identity that issued the authorization pays the signers' transaction fees, rather than the multisig or its paying identity.
 :::
 
 This process can be optimized by using Polymesh's batching functionality to combine leaving the current identity and joining the new identity into a single atomic transaction using `utility::batch`. This approach is recommended when the `JoinIdentity` authorization request can be obtained before the multisig needs to leave its current identity.
@@ -1716,7 +1720,7 @@ Identities can monitor their authorizations through several methods:
 Authorization requests that have been consumed, rejected, expired, or revoked cannot be reused. A new authorization request must be created if needed.
 :::
 
-An authorization is **outdated** when its target key has since left an identity, or been removed as a MultiSig signer. An outdated authorization can no longer be accepted. It can still be removed with `identity::remove_authorization`, by the issuer or the target, and the issuer no longer pays the fee for an attempt to accept it.
+An authorization is **outdated** when, after it was issued, its target key was removed from an identity with `identity::remove_secondary_keys`, or removed as a MultiSig signer. A key that leaves an identity itself, with `identity::leave_identity_as_key`, does not make its pending authorizations outdated: they can still be accepted until they expire or are removed. An outdated authorization can no longer be accepted. It can still be removed with `identity::remove_authorization`, by the issuer or the target, and the issuer no longer pays the fee for an attempt to accept it.
 
 ---
 
@@ -17190,7 +17194,7 @@ It only acts on `ConfidentialAssets::relayer_submit_batched_proofs` (see [Confid
 ### External agents and authorizations
 
 - **A removed agent cannot rejoin through an old invitation.** When an agent is removed from an asset, by `ExternalAgents::remove_agent` or `abdicate`, the chain records the current authorization id in the new `ExternalAgents::AgentAuthCutoff` storage. Accepting a `BecomeAgent` authorization for that asset with an id at or below the cutoff fails with the new `ExternalAgents::StaleAuthorization`. Issue a new invitation to re-add a removed agent.
-- **Outdated authorizations can be removed.** An authorization becomes outdated when its target key leaves an identity or, as above, a MultiSig. `Identity::remove_authorization` used to fail for an outdated authorization with `InvalidAuthorization`, leaving it in storage. It can now be removed, by the issuer or the target. Accepting it still fails.
+- **Outdated authorizations can be removed.** An authorization becomes outdated when its target key is removed from an identity with `Identity::remove_secondary_keys` or, as above, from a MultiSig. `Identity::remove_authorization` used to fail for an outdated authorization with `InvalidAuthorization`, leaving it in storage. It can now be removed, by the issuer or the target. Accepting it still fails.
 - **The issuer no longer pays for an outdated authorization.** For the calls whose fee the authorizer pays (such as `join_identity_as_key` and `accept_multisig_signer`), the chain no longer charges the authorizer for an outdated authorization. The caller pays, and acceptance fails.
 
 ### Settlement and portfolios

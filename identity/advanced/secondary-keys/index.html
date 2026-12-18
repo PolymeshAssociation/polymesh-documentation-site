@@ -8,7 +8,7 @@
 
 
 <script>window.__COPY_PAGE_BUTTON_OPTIONS__={customStyles:{},enabledActions:["copy","view","chatgpt","claude","perplexity","gemini"],generateMarkdownRoutes:!1,markdownUrl:!0,placement:"auto",mcpServer:null,id:"default"}</script><link rel="stylesheet" href="/polymesh-documentation-site/assets/css/styles.1f85c761.css">
-<script src="/polymesh-documentation-site/assets/js/runtime~main.f982c8f9.js" defer="defer"></script>
+<script src="/polymesh-documentation-site/assets/js/runtime~main.21783004.js" defer="defer"></script>
 <script src="/polymesh-documentation-site/assets/js/main.2a14c726.js" defer="defer"></script>
 </head>
 <body>
@@ -162,7 +162,13 @@
 <li class="">Secondary keys cannot add other secondary keys directly without explicit <code>add_authorization</code> permission</li>
 <li class="">There&#x27;s a limit to the complexity and number of permissions that can be assigned</li>
 <li class="">Secondary keys can voluntarily leave an identity but cannot modify their own permissions</li>
-<li class="">Frozen secondary keys cannot perform any operations until unfrozen by the primary key</li>
+<li class="">Frozen secondary keys cannot act for the identity until unfrozen by the primary key. Freezing has limits:<!-- -->
+<ul>
+<li class="">It does not affect what a key can do in its own right. A frozen key can still transfer the POLYX in its own account, and accept a primary key rotation authorization addressed to it</li>
+<li class="">It does not cancel authorizations or allowances created before the freeze</li>
+<li class="">If you no longer trust a key, also revoke any pending authorizations you do not want with <code>identity::remove_authorization</code>, and remove the key with <code>identity::remove_secondary_keys</code>. Removal fails with <code>identity::AccountKeyIsBeingUsed</code> while the key is still in use, for example while it holds assets</li>
+</ul>
+</li>
 </ul>
 <p><strong>Primary Key Exclusive Functions:</strong></p>
 <p>The following critical identity management functions can <strong>only</strong> be performed by the primary key:</p>

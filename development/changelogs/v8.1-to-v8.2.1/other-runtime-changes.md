@@ -30,7 +30,7 @@ It only acts on `ConfidentialAssets::relayer_submit_batched_proofs` (see [Confid
 ## External agents and authorizations
 
 - **A removed agent cannot rejoin through an old invitation.** When an agent is removed from an asset, by `ExternalAgents::remove_agent` or `abdicate`, the chain records the current authorization id in the new `ExternalAgents::AgentAuthCutoff` storage. Accepting a `BecomeAgent` authorization for that asset with an id at or below the cutoff fails with the new `ExternalAgents::StaleAuthorization`. Issue a new invitation to re-add a removed agent.
-- **Outdated authorizations can be removed.** An authorization becomes outdated when its target key leaves an identity or, as above, a MultiSig. `Identity::remove_authorization` used to fail for an outdated authorization with `InvalidAuthorization`, leaving it in storage. It can now be removed, by the issuer or the target. Accepting it still fails.
+- **Outdated authorizations can be removed.** An authorization becomes outdated when its target key is removed from an identity with `Identity::remove_secondary_keys` or, as above, from a MultiSig. `Identity::remove_authorization` used to fail for an outdated authorization with `InvalidAuthorization`, leaving it in storage. It can now be removed, by the issuer or the target. Accepting it still fails.
 - **The issuer no longer pays for an outdated authorization.** For the calls whose fee the authorizer pays (such as `join_identity_as_key` and `accept_multisig_signer`), the chain no longer charges the authorizer for an outdated authorization. The caller pays, and acceptance fails.
 
 ## Settlement and portfolios

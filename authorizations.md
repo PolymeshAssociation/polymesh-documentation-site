@@ -123,4 +123,4 @@ Identities can monitor their authorizations through several methods:
 Authorization requests that have been consumed, rejected, expired, or revoked cannot be reused. A new authorization request must be created if needed.
 :::
 
-An authorization is **outdated** when its target key has since left an identity, or been removed as a MultiSig signer. An outdated authorization can no longer be accepted. It can still be removed with `identity::remove_authorization`, by the issuer or the target, and the issuer no longer pays the fee for an attempt to accept it.
+An authorization is **outdated** when, after it was issued, its target key was removed from an identity with `identity::remove_secondary_keys`, or removed as a MultiSig signer. A key that leaves an identity itself, with `identity::leave_identity_as_key`, does not make its pending authorizations outdated: they can still be accepted until they expire or are removed. An outdated authorization can no longer be accepted. It can still be removed with `identity::remove_authorization`, by the issuer or the target, and the issuer no longer pays the fee for an attempt to accept it.

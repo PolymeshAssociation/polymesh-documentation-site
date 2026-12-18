@@ -8,7 +8,7 @@
 
 
 <script>window.__COPY_PAGE_BUTTON_OPTIONS__={customStyles:{},enabledActions:["copy","view","chatgpt","claude","perplexity","gemini"],generateMarkdownRoutes:!1,markdownUrl:!0,placement:"auto",mcpServer:null,id:"default"}</script><link rel="stylesheet" href="/polymesh-documentation-site/assets/css/styles.1f85c761.css">
-<script src="/polymesh-documentation-site/assets/js/runtime~main.f982c8f9.js" defer="defer"></script>
+<script src="/polymesh-documentation-site/assets/js/runtime~main.21783004.js" defer="defer"></script>
 <script src="/polymesh-documentation-site/assets/js/main.2a14c726.js" defer="defer"></script>
 </head>
 <body>
@@ -34,7 +34,7 @@
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="external-agents-and-authorizations">External agents and authorizations<a href="#external-agents-and-authorizations" class="hash-link" aria-label="Direct link to External agents and authorizations" title="Direct link to External agents and authorizations" translate="no">​</a></h2>
 <ul>
 <li class=""><strong>A removed agent cannot rejoin through an old invitation.</strong> When an agent is removed from an asset, by <code>ExternalAgents::remove_agent</code> or <code>abdicate</code>, the chain records the current authorization id in the new <code>ExternalAgents::AgentAuthCutoff</code> storage. Accepting a <code>BecomeAgent</code> authorization for that asset with an id at or below the cutoff fails with the new <code>ExternalAgents::StaleAuthorization</code>. Issue a new invitation to re-add a removed agent.</li>
-<li class=""><strong>Outdated authorizations can be removed.</strong> An authorization becomes outdated when its target key leaves an identity or, as above, a MultiSig. <code>Identity::remove_authorization</code> used to fail for an outdated authorization with <code>InvalidAuthorization</code>, leaving it in storage. It can now be removed, by the issuer or the target. Accepting it still fails.</li>
+<li class=""><strong>Outdated authorizations can be removed.</strong> An authorization becomes outdated when its target key is removed from an identity with <code>Identity::remove_secondary_keys</code> or, as above, from a MultiSig. <code>Identity::remove_authorization</code> used to fail for an outdated authorization with <code>InvalidAuthorization</code>, leaving it in storage. It can now be removed, by the issuer or the target. Accepting it still fails.</li>
 <li class=""><strong>The issuer no longer pays for an outdated authorization.</strong> For the calls whose fee the authorizer pays (such as <code>join_identity_as_key</code> and <code>accept_multisig_signer</code>), the chain no longer charges the authorizer for an outdated authorization. The caller pays, and acceptance fails.</li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="settlement-and-portfolios">Settlement and portfolios<a href="#settlement-and-portfolios" class="hash-link" aria-label="Direct link to Settlement and portfolios" title="Direct link to Settlement and portfolios" translate="no">​</a></h2>
