@@ -9,7 +9,7 @@ This page explains the protocol-level steps to create and use confidential accou
 Before you register a confidential account, you need:
 
 - A Polymesh signing key and DID (to submit transactions)
-- Access to a proof service (e.g., a WASM library or remote prover)
+- Access to a proof service, such as the [`@polymesh/dart-wasm`](/confidential-assets/developer-tools#polymeshdart-wasm) library or a remote prover
 
 ## Keys and Deterministic Randomness
 

@@ -49,9 +49,20 @@ query holdersByAsset {
 
 _Note: The actual query structure depends on the specific schema version deployed._
 
+## Public Endpoints
+
+Polymesh runs public GraphQL endpoints for Mainnet and Testnet. Indexer v20 runs alongside v19 until each network switches to it:
+
+| Network | v20                                                                                   | Current URL (v19 until the switch)                                            |
+| ------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Mainnet | [mainnet-graphql-v20.polymesh.network](https://mainnet-graphql-v20.polymesh.network/) | [mainnet-graphql.polymesh.network](https://mainnet-graphql.polymesh.network/) |
+| Testnet | [testnet-graphql-v20.polymesh.live](https://testnet-graphql-v20.polymesh.live/)       | [testnet-graphql.polymesh.live](https://testnet-graphql.polymesh.live/)       |
+
+SDK v32 needs a v20 endpoint, and SDK v31 and earlier need v19. See [Endpoints and Rollout Dates](/development/subquery-changelogs/v19.7-to-v20.0/rollout) for the switch and sunset dates.
+
 ## Changelogs
 
-Breaking changes to the GraphQL schema, and what operators must do to upgrade, are documented in the [SubQuery Changelogs](/development/subquery-changelogs). Indexer v20.0.0 is a redesign that changes the schema in many places. If you query the indexer directly, read [v19.7.1 → v20.0.0](/development/subquery-changelogs/v19.7-to-v20.0) before upgrading.
+Breaking changes to the GraphQL schema, and what operators must do to upgrade, are documented in the [SubQuery Changelogs](/development/subquery-changelogs). Indexer v20.0.0 redesigns the schema and breaks it in many places. If you query the indexer directly, read [v19.7.1 → v20.0.0](/development/subquery-changelogs/v19.7-to-v20.0) before upgrading.
 
 ## Running Locally
 

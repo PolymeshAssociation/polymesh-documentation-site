@@ -6264,7 +6264,7 @@ This page explains the protocol-level steps to create and use confidential accou
 Before you register a confidential account, you need:
 
 - A Polymesh signing key and DID (to submit transactions)
-- Access to a proof service (e.g., a WASM library or remote prover)
+- Access to a proof service, such as the [`@polymesh/dart-wasm`](/confidential-assets/developer-tools#polymeshdart-wasm) library or a remote prover
 
 ### Keys and Deterministic Randomness
 
@@ -7237,6 +7237,57 @@ Trade-offs:
 
 ---
 
+## Developer Tools
+
+## Confidential Assets Developer Tools
+
+Confidential asset operations need zero-knowledge proofs built on the client, from keys only the client holds. These tools build those proofs, show a complete working app, and index what the chain records about confidential accounts.
+
+| Tool                                                         | What it is                                                           | Status            |
+| ------------------------------------------------------------ | -------------------------------------------------------------------- | ----------------- |
+| [`@polymesh/dart-wasm`](#polymeshdart-wasm)                  | TypeScript bindings for DART: keys, proofs and account states        | Beta (1.0.0-beta) |
+| [Confidential Assets UI](#confidential-assets-ui)            | A web app and reference implementation of `@polymesh/dart-wasm`      | Testnet           |
+| [SubQuery indexer v20](#indexing-confidential-account-state) | Indexes confidential asset keys, mediators and account-state updates | Pre-release       |
+
+### `@polymesh/dart-wasm`
+
+[`@polymesh/dart-wasm`](https://www.npmjs.com/package/@polymesh/dart-wasm) is the WebAssembly build of the DART library, with TypeScript declarations. It builds keys, proofs and account states. It doesn't talk to the chain: query storage and submit extrinsics with the chain client you already use, such as Polkadot.js, and pass each proof as its extrinsic's argument.
+
+Until 1.0.0, install it with the `beta` tag. The `latest` tag is an empty placeholder.
+
+```bash
+npm install @polymesh/dart-wasm@beta
+```
+
+The package needs Node.js 22 or later. It contains a Node.js build, a bundler build and a web build with the same API. The README in the [repository](https://github.com/PolymeshAssociation/confidential-assets-wasm) explains which import loads which build, how to configure webpack or Vite, and the rules every integration must follow. Start with its quickstart.
+
+Keys are derived from a BIP-39 recovery phrase. Each account index gives a separate confidential account, so one phrase can hold many accounts. The account's asset state is the only record of its confidential balance. Store it after every transaction, and keep the recovery phrase so the state can be rebuilt from the chain if it is lost.
+
+### Confidential Assets UI
+
+The [Confidential Assets UI](https://github.com/PolymeshAssociation/confidential-assets-ui) is a web app for confidential assets and the reference implementation of `@polymesh/dart-wasm`. Every proof is generated in the browser. It covers:
+
+- **Keys and accounts:** recovery phrases, several accounts from one phrase, and password-encrypted key files.
+- **Assets:** creation with auditors and mediators, registration, minting, freezing and key changes.
+- **Transfers:** multi-leg, instant and draft settlements, with sender, receiver and mediator affirmations.
+- **Account state recovery:** a lost or outdated asset state is rebuilt from the key and the chain, and checked against chain storage before it is saved.
+- **Observer view:** the public record of confidential transfers, read without a wallet. With a key selected, it shows what that key can decrypt next to the public record.
+- **Auditor and mediator console:** every leg a key can read, and a mediator's pending decisions.
+
+A hosted instance runs on Testnet at [testnet-confidential.polymesh.live](https://testnet-confidential.polymesh.live/). On Testnet every [role](/confidential-assets/role-access) is open, so you can create an asset and act as its auditor or mediator without a claim.
+
+:::warning Keys from earlier builds
+Keys and saved states from builds made before DART v1 don't work in the current release. Create new keys if you made them with an earlier build.
+:::
+
+### Indexing confidential account state
+
+From v8.2.1 the chain emits `AccountStateUpdated` and `FeeAccountStateUpdated` for every account-state update, so an indexer can follow account state without decoding proofs. See [Account-state update events](/development/changelogs/v8.1-to-v8.2.1/confidential-assets#account-state-update-events).
+
+SubQuery indexer v20 indexes these updates, with the action behind each one, as well as confidential asset encryption keys, mediators and shared keys. A wallet can use it to find its own updates quickly when it rebuilds lost state. The Confidential Assets UI works without an indexer, but some features need one. See the [v20 changelog](/development/subquery-changelogs/v19.7-to-v20.0) and its [public endpoints](/development/subquery-changelogs/v19.7-to-v20.0/rollout).
+
+---
+
 ## Glossary
 
 ## Confidential Assets Glossary
@@ -7415,7 +7466,7 @@ The Confidential Assets functionality on Polymesh (PCA), powered by P-DART (Poly
 
 Key benefits and achievements:
 
-- **Full Anonymity with Constant Transaction Size:** PCA provides **full anonymity and confidentiality** for balances, transaction values, asset types, and identities in an **account-based model**. Crucially, it achieves this privacy guarantee with a **constant transaction size** (`O(1)`), resolving an inherent limitation of many other partially anonymous account-based systems whose size grows with the anonymity set.
+- **Anonymity with Constant Transaction Size:** PCA hides balances, transaction values, asset types (by default) and the parties to a transfer in an **account-based model**. Some metadata stays public; see [What a hidden leg still shows](#what-a-hidden-leg-still-shows). Crucially, it achieves this privacy guarantee with a **constant transaction size** (`O(1)`), resolving an inherent limitation of many other partially anonymous account-based systems whose size grows with the anonymity set.
 - **Dual Regulatory Compliance (Prospective and Retrospective):** PCA introduces a robust compliance framework that supports both passive auditing and active control.
   - **Auditors:** Passive compliance entities designated by asset issuers who can **decrypt asset-specific transaction data** to provide **retrospective auditability** for regulatory reporting or cap table management. Do not gate settlement execution.
   - **Mediators:** Active participants with the **same decryption capabilities as auditors** (can decrypt and inspect asset-specific settlement legs), but who **must also affirm or reject** pending transfers, providing **prospective regulatory control**. Settlement remains pending until mediators act when required.
@@ -7429,13 +7480,13 @@ Key benefits and achievements:
 
 ### What's Private vs. Public
 
-The PCA protocol is fundamentally designed to achieve a difficult balance: ensuring **full anonymity** for participants and transactions while maintaining a publicly verifiable, regulatory-compliant ledger. The model is not about hiding the entire chain, but strategically concealing the sensitive elements within cryptographic shells (commitments and Zero-Knowledge Proofs).
+The PCA protocol is fundamentally designed to achieve a difficult balance: hiding participants and transaction details while maintaining a publicly verifiable, regulatory-compliant ledger. The model is not about hiding the entire chain, but strategically concealing the sensitive elements within cryptographic shells (commitments and Zero-Knowledge Proofs).
 
 The following sections detail what is kept **Private (Confidentiality)** versus what is published to the chain as **Public (Integrity and Verification)**.
 
 #### What is Kept Private (Confidential Information)
 
-P-DART/PCA achieves **full anonymity** by ensuring that sensitive transactional data is only verifiable via cryptographic proofs, concealing the details of the transfer and the identity of the confidential account owners.
+P-DART/PCA hides the parties and amounts by ensuring that sensitive transactional data is only verifiable via cryptographic proofs, concealing the details of the transfer and the identity of the confidential account owners.
 
 - **Account State Secrets:** The entirety of a user's internal account state is kept private. This includes the **account secret key** , the **finalized (spendable) balance**, the pending transaction **counter**, and the secret **randomness** values used to derive the nullifier and generate the commitment.
 - **Transaction Value and Asset Type:** The actual **transferred value** between accounts and the specific **asset type** involved are concealed through commitment or encryption within the Zero-Knowledge Proof (ZKP). The asset is hidden by default; a settlement leg can optionally reveal it, in which case the chain also records that leg's mediators.
@@ -7468,7 +7519,7 @@ The transaction submitted to the Polymesh network must be signed by a standard P
 
 While PCA ensures that asset details and account balances remain confidential, the use of **POLYX** for network fees presents a potential **privacy leakage risk**. Because POLYX transactions are public on the Polymesh ledger, the address paying the fee can often be linked to a user's identity.
 
-To maintain full anonymity, users should consider the following options to decouple their identity from their confidential transactions:
+To keep the fee-paying account from revealing who is behind a confidential transaction, users should consider the following options to decouple their identity from their confidential transactions:
 
 - **One-Time Use Wallets (Large Pool Funding):** A user can generate a fresh wallet for a confidential transaction. To prevent this new wallet from being linked back to their main identity, it should be funded from a **large, mixed pool**, such as a withdrawal from a **Centralized Exchange (CEX)**. This breaks the on-chain link between the user's primary holdings and the fee-paying account.
 - **Third-Party Relayer Services (Off-chain Payment):** Users can employ a **relayer** to submit transactions on their behalf. The relayer pays the on-chain POLYX fee using their own account. The user can then reimburse the relayer through a **separate, private channel** (such as an off-chain payment or a different cryptocurrency), ensuring no traceable POLYX movement appears on the Polymesh ledger.
@@ -7544,6 +7595,7 @@ This separation enables “accept/reject first, credit later” semantics for re
 - [Architecture](./architecture): components and data flow
 - [Settlement Workflow](/confidential-assets/settlement-workflow): settlement lifecycle, affirmation, claim, reversals
 - [Compliance & Regulation](./compliance-and-regulation): auditors/mediators, PoB, controls
+- [Developer Tools](/confidential-assets/developer-tools): the `@polymesh/dart-wasm` library, the Confidential Assets UI and indexer support
 - [Comparisons](./comparisons): how this differs from other privacy approaches
 - [Glossary](./glossary): definitions and terminology
 
@@ -9453,9 +9505,20 @@ query holdersByAsset {
 
 _Note: The actual query structure depends on the specific schema version deployed._
 
+### Public Endpoints
+
+Polymesh runs public GraphQL endpoints for Mainnet and Testnet. Indexer v20 runs alongside v19 until each network switches to it:
+
+| Network | v20                                                                                   | Current URL (v19 until the switch)                                            |
+| ------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Mainnet | [mainnet-graphql-v20.polymesh.network](https://mainnet-graphql-v20.polymesh.network/) | [mainnet-graphql.polymesh.network](https://mainnet-graphql.polymesh.network/) |
+| Testnet | [testnet-graphql-v20.polymesh.live](https://testnet-graphql-v20.polymesh.live/)       | [testnet-graphql.polymesh.live](https://testnet-graphql.polymesh.live/)       |
+
+SDK v32 needs a v20 endpoint, and SDK v31 and earlier need v19. See [Endpoints and Rollout Dates](/development/subquery-changelogs/v19.7-to-v20.0/rollout) for the switch and sunset dates.
+
 ### Changelogs
 
-Breaking changes to the GraphQL schema, and what operators must do to upgrade, are documented in the [SubQuery Changelogs](/development/subquery-changelogs). Indexer v20.0.0 is a redesign that changes the schema in many places. If you query the indexer directly, read [v19.7.1 → v20.0.0](/development/subquery-changelogs/v19.7-to-v20.0) before upgrading.
+Breaking changes to the GraphQL schema, and what operators must do to upgrade, are documented in the [SubQuery Changelogs](/development/subquery-changelogs). Indexer v20.0.0 redesigns the schema and breaks it in many places. If you query the indexer directly, read [v19.7.1 → v20.0.0](/development/subquery-changelogs/v19.7-to-v20.0) before upgrading.
 
 ### Running Locally
 
@@ -12701,6 +12764,8 @@ Links point at the `mainnet` branch, which tracks the runtime deployed to Mainne
 
 ### Block explorer support
 
+Polymesh runs public Blockscout explorers for its EVM surface: [blockscout.polymesh.network](https://blockscout.polymesh.network/) for Mainnet and [blockscout.polymesh.live](https://blockscout.polymesh.live/) for Testnet. For a local chain, the [Local Development Environment](/development/tooling/local-setup) can run its own Blockscout.
+
 Precompiles serve real bytecode for their address range: a checked-in **stub contract** whose ABI matches the precompile's interface. `eth_getCode` on a precompile address returns it, which lets explorers such as Blockscout verify the contract and render a proper method UI, split correctly into Read and Write tabs based on each method's declared state mutability.
 
 The stub is only ever a carrier for code and an ABI — every method in it reverts with `NotExecutable()` if it were somehow executed directly. The real behaviour lives in the runtime.
@@ -12716,7 +12781,7 @@ The Polymesh repository ships helper scripts for this workflow under [`scripts/`
 - [Fungible Assets](/core/assets/fungible) — the native asset model the fungible-asset precompile exposes
 - [Compliance](/compliance) — the rules evaluated on every transfer
 - [v8.0 → v8.1.3 changelog](/development/changelogs/v8.0-to-v8.1.3) — what shipped, and when
-- [v8.1.3 → v8.2.1 changelog](/development/changelogs/v8.1-to-v8.2.1/precompile-changes) — ERC-7943 completion on both asset precompiles
+- [v8.1.3 → v8.2.1 changelog](/development/changelogs/v8.1-to-v8.2.1/precompile-changes) — ERC-7943 support on both asset precompiles
 
 ---
 
@@ -15228,7 +15293,7 @@ The framework-standard traits (`Core` through `SessionKeys`) track the underlyin
 
 This is the entry point for the Polymesh **v8.0 → v8.1.3** runtime changelog. `spec_version` moves from `8_000_020` to `8_001_030`, and `transaction_version` stays at `8`.
 
-The release is dominated by one theme: **making Polymesh assets usable from EVM code without giving up compliance**. v8.1 exposed fungible assets as ERC-20 tokens; v8.1.1 completes that surface with ERC-3643 and ERC-7943 coverage, adds an ERC-721 precompile for NFT collections, and adds a general-purpose runtime precompile for the calls that are not scoped to an asset. Supporting that work, the chain gains holder-level asset freezing, NFT approvals, and first-class support for ETH wallets in the Relayer and MultiSig pallets.
+The release is dominated by one theme: **making Polymesh assets usable from EVM code without giving up compliance**. v8.1 exposed fungible assets as ERC-20 tokens; v8.1.1 expands that surface with ERC-3643 and ERC-7943 coverage, adds an ERC-721 precompile for NFT collections, and adds a general-purpose runtime precompile for the calls that are not scoped to an asset. Supporting that work, the chain gains holder-level asset freezing, NFT approvals, and first-class support for ETH wallets in the Relayer and MultiSig pallets.
 
 :::info Baseline
 The "v8.0" side of this comparison is chain **v8.0.2** (`spec_version` `8_000_020`), the last v8.0.x patch release. If you are still on v8.0.0 or v8.0.1, see the [note on patch releases](#a-note-on-the-v80x-patch-releases) below.
@@ -16560,7 +16625,7 @@ v8.2 has three themes:
 
 - **Confidential Assets reach Mainnet.** The pallet moves to DART v1.0.1 and gains role gating, shared encryption keys, key rotation, an asset-level freeze, account-bound batch proofs and events that describe every account-state update.
 - **Worker protocol modules move on chain.** A new `WorkerModules` pallet lets governance upgrade proof-verification modules without a node release.
-- **Per-NFT freezes complete ERC-7943 on both asset precompiles.** An agent can now freeze individual NFTs. The fungible precompile now advertises ERC-7943 through ERC-165 and emits the events the standard requires.
+- **Per-NFT freezes bring the full ERC-7943 interface to both asset precompiles.** An agent can now freeze individual NFTs. The fungible precompile now advertises ERC-7943 through ERC-165 and emits the events the standard requires.
 
 A further set of smaller fixes tightens validation in MultiSig, settlement, external agents, authorizations and governance, and makes several weights more accurate.
 
@@ -17661,7 +17726,7 @@ For SDK-level changes, see the [Polymesh SDK docs](/sdk-docs/) (each SDK version
 
 ## SubQuery Changelog - v19.7.1 to v20.0.0
 
-This is the entry point for the **v19.7.1 → v20.0.0** changelog of the Polymesh SubQuery indexer. v20.0.0 is the indexer redesign: a rewrite of the schema and the mappings, so that what the index holds can be checked against chain state, and so that it covers the parts of the chain it previously ignored.
+This is the entry point for the **v19.7.1 → v20.0.0** changelog of the Polymesh SubQuery indexer. v20.0.0 redesigns the indexer's schema and rewrites its mappings, so that what the index holds can be checked against chain state, and so that it covers the parts of the chain it previously ignored.
 
 :::warning Breaking release
 v20.0.0 breaks the GraphQL schema in many places, and its database cannot be migrated from an earlier release. Consumers must update their queries. Operators must create a new database and index it again, either from genesis or from a seeded start block. See [Running the Indexer](./020-running-the-indexer.mdx).
@@ -17701,12 +17766,80 @@ For consumers of the GraphQL API:
 
 For operators: follow [Running the Indexer](./020-running-the-indexer.mdx).
 
+If you use the public endpoints that Polymesh runs, see [Endpoints and Rollout Dates](./015-rollout.mdx) for the v20 URLs and the date each network switches.
+
 ### In this guide
 
+- [Endpoints and Rollout Dates](./015-rollout.mdx): the public v19 and v20 endpoints, and when each network switches to v20.
 - [Running the Indexer](./020-running-the-indexer.mdx): the database, images, runtime versions, and genesis or seeded starts.
 - [Schema Changes](./030-schema-changes.mdx): every removed, renamed and added entity, the field changes on each entity that remains, and the renamed collections.
 - [Query Migration](./040-query-migration.mdx): before-and-after queries for the common lookups.
 - [Data Changes](./050-data-changes.mdx): values that keep their field but change meaning, encoding or coverage.
+
+---
+
+## SubQuery v20.0.0 - Endpoints and Rollout Dates
+
+This page lists the public SubQuery GraphQL endpoints that Polymesh runs for indexer v19 and v20, and the dates on which each network moves from one to the other. It is part of the [v19.7.1 → v20.0.0 changelog](./010-overview.mdx).
+
+v20.0.0 breaks the GraphQL schema, and [SDK v32](#sdk-and-rest-api), which supports it, cannot query v19. You therefore have to change your SDK and your endpoint together. To let you do that at a time you choose, both versions run side by side for a fixed period on each network.
+
+### Endpoints
+
+Each network has three URLs. Two are pinned to one version and never change what they serve. Only the current URL moves to v20, once, on the switch date.
+
+| Network | URL                                                                                   | Serves                               | Available                |
+| ------- | ------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------ |
+| Testnet | [testnet-graphql-v20.polymesh.live](https://testnet-graphql-v20.polymesh.live/)       | v20                                  | Now, permanently         |
+| Testnet | [testnet-graphql.polymesh.live](https://testnet-graphql.polymesh.live/)               | v19 until the switch date, v20 after | Permanently              |
+| Testnet | [testnet-graphql-v19.polymesh.live](https://testnet-graphql-v19.polymesh.live/)       | v19                                  | Until the Testnet sunset |
+| Mainnet | [mainnet-graphql-v20.polymesh.network](https://mainnet-graphql-v20.polymesh.network/) | v20                                  | Now, permanently         |
+| Mainnet | [mainnet-graphql.polymesh.network](https://mainnet-graphql.polymesh.network/)         | v19 until the switch date, v20 after | Permanently              |
+| Mainnet | [mainnet-graphql-v19.polymesh.network](https://mainnet-graphql-v19.polymesh.network/) | v19                                  | Until the Mainnet sunset |
+
+Each URL is also served without the network prefix: `graphql-v20.polymesh.live`, `graphql.polymesh.live` and `graphql-v19.polymesh.live` on Testnet, and the same names under `polymesh.network` on Mainnet.
+
+To check which version an endpoint serves, query `subqueryVersions { nodes { version } }`.
+
+### Dates
+
+All dates are Tuesdays. Testnet moves four weeks ahead of Mainnet, so you meet any break where it costs least.
+
+| Milestone                                                     | Date             |
+| ------------------------------------------------------------- | ---------------- |
+| v20 endpoints and the SDK v32 beta available: start migrating | Now              |
+| Target date for the stable SDK v32.0.0 and REST API v10.0.0   | 5 January 2027   |
+| **Testnet switch:** the current Testnet URL serves v20        | 26 January 2027  |
+| **Testnet sunset:** the pinned Testnet v19 URL is retired     | 2 February 2027  |
+| **Mainnet switch:** the current Mainnet URL serves v20        | 23 February 2027 |
+| **Mainnet sunset:** the pinned Mainnet v19 URL is retired     | 9 March 2027     |
+
+Until the switch, every v19 response carries `Deprecation` and `Sunset` HTTP headers with these dates and a link to this page. After a sunset, the retired URL returns an error that names the v20 URL and links to this changelog.
+
+### What to do
+
+| Your situation   | What to do                                                                                                       | URL changes |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- | ----------- |
+| Ready to upgrade | Upgrade to SDK v32 and point it at the v20 URL, at any time before your network's switch date.                   | One         |
+| Need more time   | Point at the pinned v19 URL before the switch date, then move to SDK v32 and the v20 URL before the sunset date. | Two         |
+| Take no action   | Your middleware reads fail on the switch date, when the current URL starts serving v20.                          | -           |
+
+If you query the GraphQL API directly, update your queries with [Schema Changes](./030-schema-changes.mdx) and [Query Migration](./040-query-migration.mdx) first.
+
+### SDK and REST API
+
+| SDK                 | SubQuery v19 | SubQuery v20 |
+| ------------------- | ------------ | ------------ |
+| v31.1.0 and earlier | ✅           | ❌           |
+| v32.0.0             | ❌           | ✅           |
+
+A mismatch is not refused when the SDK connects. Every method that reads the middleware fails instead, with a `MiddlewareError`. Methods that only read the chain keep working. See the [SDK v32 changelog](https://github.com/PolymeshAssociation/polymesh-sdk/blob/develop/changelogs/v32.0.0-next.md) for the full migration checklist.
+
+If you use the [REST API](/development/tooling/rest-api), upgrade it to v10.0.0, which is built on SDK v32, before you change its middleware URL.
+
+### Running your own indexer
+
+These dates apply only to the endpoints Polymesh runs. If you run your own indexer, see [Running the Indexer](./020-running-the-indexer.mdx). A v20 index needs a new database, indexed from genesis or seeded at a start block, so allow time for it to sync before you switch.
 
 ---
 
@@ -18776,7 +18909,7 @@ Routine releases, such as bug fixes and new chain support that leave the schema 
 
 ### Releases
 
-- **[v19.7.1 → v20.0.0](./v19.7-to-v20.0/)**: the indexer redesign. Every entity records the event that created and last updated it. POLYX is a double-entry ledger matched to chain balances. Asset holdings are kept at portfolio and account level, with one row per NFT. Identity keys are time-bounded memberships. Corporate actions, checkpoints, ballots, eras, validators and slashes are newly indexed. Chain v8.2.1 is supported, including the account state updates that confidential wallets recover from. An index can start from any block. This release breaks the schema in many places and needs a new database, indexed again from genesis or seeded at a start block.
+- **[v19.7.1 → v20.0.0](./v19.7-to-v20.0/)**: the schema redesign. Every entity records the event that created and last updated it. POLYX is a double-entry ledger matched to chain balances. Asset holdings are kept at portfolio and account level, with one row per NFT. Identity keys are time-bounded memberships. Corporate actions, checkpoints, ballots, eras, validators and slashes are newly indexed. Chain v8.2.1 is supported, including the account state updates that confidential wallets recover from. An index can start from any block. This release breaks the schema in many places and needs a new database, indexed again from genesis or seeded at a start block.
 
 ---
 
@@ -19256,6 +19389,11 @@ The Polymesh Bug Bounty Program is governed by the [Bug Bounty Rules, Terms and 
 - [Polymesh GitHub](https://github.com/PolymeshAssociation/)
 - [Polymesh Blockchain](https://github.com/PolymeshAssociation/Polymesh)
 - [Polymesh SDK](https://github.com/PolymeshAssociation/polymesh-sdk)
+- [Polymesh SubQuery Indexer](https://github.com/PolymeshAssociation/polymesh-subquery)
+- [Polymesh REST API](https://github.com/PolymeshAssociation/polymesh-rest-api)
+- [Polymesh Local Development Environment](https://github.com/PolymeshAssociation/polymesh-dev-env)
+- [Confidential Assets UI](https://github.com/PolymeshAssociation/confidential-assets-ui)
+- [Confidential Assets WASM bindings (`@polymesh/dart-wasm`)](https://github.com/PolymeshAssociation/confidential-assets-wasm)
 - [Polymesh Docker Images](https://hub.docker.com/u/polymeshassociation)
 
 ### Documentation & Developer Resources
@@ -19270,10 +19408,12 @@ The Polymesh Bug Bounty Program is governed by the [Bug Bounty Rules, Terms and 
 - [Polymesh Dev App](https://mainnet-app.polymesh.network/)
 - Mainnet RPC (WebSocket): `wss://mainnet-rpc.polymesh.network/`
 - Mainnet RPC (HTTP): [https://mainnet-rpc.polymesh.network/http](https://mainnet-rpc.polymesh.network/http)
-- [Mainnet SubQuery GraphQL API](https://mainnet-graphql.polymesh.network/)
+- [Mainnet SubQuery GraphQL API](https://mainnet-graphql.polymesh.network/): v19 until the [v20 switch](/development/subquery-changelogs/v19.7-to-v20.0/rollout)
+- [Mainnet SubQuery GraphQL API, v20](https://mainnet-graphql-v20.polymesh.network/)
 - [Mainnet REST API Swagger Docs](https://mainnet-restapi.polymesh.network/)
 - [Polymesh Explorer (Subscan)](https://polymesh.subscan.io/)
 - Mainnet EVM RPC: [https://mainnet-evm-rpc.polymesh.network](https://mainnet-evm-rpc.polymesh.network)
+- [Mainnet EVM Explorer (Blockscout)](https://blockscout.polymesh.network/)
 
 ### Testnet
 
@@ -19281,10 +19421,13 @@ The Polymesh Bug Bounty Program is governed by the [Bug Bounty Rules, Terms and 
 - [Polymesh Testnet Dev App](https://testnet-app.polymesh.live/)
 - Testnet RPC (WebSocket): `wss://testnet-rpc.polymesh.live/`
 - Testnet RPC (HTTP): [https://testnet-rpc.polymesh.live/http](https://testnet-rpc.polymesh.live/http)
-- [Testnet SubQuery GraphQL API](https://testnet-graphql.polymesh.live/)
+- [Testnet SubQuery GraphQL API](https://testnet-graphql.polymesh.live/): v19 until the [v20 switch](/development/subquery-changelogs/v19.7-to-v20.0/rollout)
+- [Testnet SubQuery GraphQL API, v20](https://testnet-graphql-v20.polymesh.live/)
 - [Testnet REST API Swagger Docs](https://testnet-restapi.polymesh.live/)
 - [Polymesh Testnet Explorer (Subscan)](https://polymesh-testnet.subscan.io/)
 - Testnet EVM RPC: [https://testnet-evm-rpc.polymesh.live](https://testnet-evm-rpc.polymesh.live)
+- [Testnet EVM Explorer (Blockscout)](https://blockscout.polymesh.live/)
+- [Testnet Confidential Assets UI](https://testnet-confidential.polymesh.live/)
 
 ### Network Apps & Explorers
 

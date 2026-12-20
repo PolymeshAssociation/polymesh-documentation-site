@@ -1,6 +1,6 @@
 # Precompile Changes - v8.1.3 to v8.2.1
 
-> Polymesh chain v8.2.0 completes ERC-7943 on both asset precompiles - supportsInterface and the required Transfer and Frozen events on the fungible precompile, per-token freezes on the NFT precompile - and changes the event order of forcedTransfer on both. Also covers setSymbol and NFT canTransfer fixes.
+> Polymesh chain v8.2.0 implements the full ERC-7943 interface on both asset precompiles - supportsInterface and the required Transfer and Frozen events on the fungible precompile, per-token freezes on the NFT precompile - and changes the event order of forcedTransfer on both. Also covers setSymbol and NFT canTransfer fixes.
 
 This page covers changes to the [fungible-asset](/development/smart-contracts/precompiles/fungible-asset) and [NFT](/development/smart-contracts/precompiles/non-fungible-asset) precompiles. It is part of the [v8.1.3 → v8.2.1 changelog](./010-overview.mdx).
 

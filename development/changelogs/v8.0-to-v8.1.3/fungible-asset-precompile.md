@@ -1,6 +1,6 @@
 # Fungible Asset Precompile Changelog - v8.0 to v8.1.3
 
-> Polymesh chain v8.1 exposes every native fungible asset as an ERC-20 token through a pallet-revive precompile; v8.1.1 completes the ERC-3643 and ERC-7943 surface with pausing, agent checks, partial freezing and recipient-directed forced transfers.
+> Polymesh chain v8.1 exposes every native fungible asset as an ERC-20 token through a pallet-revive precompile; v8.1.1 expands the ERC-3643 and ERC-7943 surface with pausing, agent checks, partial freezing and recipient-directed forced transfers.
 
 This page covers what shipped for fungible assets on the EVM side. It is part of the [v8.0 → v8.1.3 changelog](./010-overview.mdx).
 
