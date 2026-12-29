@@ -7826,7 +7826,7 @@ S <--> SM
 ## Post-Quantum Readiness
 
 :::info Last updated
-13 December 2026. We update this page whenever a stage or target changes.
+29 December 2026. We update this page whenever a stage or target changes.
 :::
 
 ### Summary
@@ -7933,20 +7933,20 @@ flowchart LR
   end
   subgraph SK["User signing keys"]
     direction LR
-    S1["Opt-in post-quantum<br/>keys on Testnet<br/>Mid 2027"] --> S2["Opt-in post-quantum<br/>keys on Mainnet<br/>End 2027"] --> S3["Retire<br/>classical keys<br/>Before 2035"]
+    S1["Opt-in post-quantum<br/>keys on Testnet<br/>Mid Q1 2027"] --> S2["Opt-in post-quantum<br/>keys on Mainnet<br/>End of Q1 2027"] --> S3["Retire<br/>classical keys<br/>Before 2035"]
   end
 ```
 
-| Area                  | Stage                                       | Status      | Target\*    | Moves forward when                                                                                                                          |
-| --------------------- | ------------------------------------------- | ----------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| User signing keys     | Opt-in post-quantum keys on Testnet         | Planned     | Mid 2027    | Integrated with Polymesh identities and audited                                                                                             |
-| User signing keys     | Opt-in post-quantum keys on Mainnet         | Planned     | End 2027    | Testnet validation is complete                                                                                                              |
-| User signing keys     | Retire classical keys                       | Planned     | Before 2035 | Wallets, custodians and integrators are ready, after a long opt-in period and advance notice, and once approved through Polymesh governance |
-| Confidential Assets   | Choose implementation                       | In progress | Q2 2027     | One of the two implementations is chosen for Testnet                                                                                        |
-| Confidential Assets   | Post-quantum Confidential Assets on Testnet | Planned     | End 2027    | The full protocol is implemented and independently audited                                                                                  |
-| Confidential Assets   | Mainnet, with one-way migration             | Planned     | Mid 2028    | Testnet validation is complete and integrators are ready                                                                                    |
-| Node and network keys | Follow the Polkadot SDK                     | Monitoring  | Ongoing     | Post-quantum support is available in the Polkadot SDK                                                                                       |
-| EVM keys              | Follow Ethereum and the Polkadot SDK        | Monitoring  | Ongoing     | A post-quantum scheme is agreed for Ethereum wallets or `pallet-revive`                                                                     |
+| Area                  | Stage                                       | Status      | Target\*       | Moves forward when                                                                                                                          |
+| --------------------- | ------------------------------------------- | ----------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| User signing keys     | Opt-in post-quantum keys on Testnet         | Planned     | Mid Q1 2027    | Integrated with Polymesh identities and audited                                                                                             |
+| User signing keys     | Opt-in post-quantum keys on Mainnet         | Planned     | End of Q1 2027 | Testnet validation is complete                                                                                                              |
+| User signing keys     | Retire classical keys                       | Planned     | Before 2035    | Wallets, custodians and integrators are ready, after a long opt-in period and advance notice, and once approved through Polymesh governance |
+| Confidential Assets   | Choose implementation                       | In progress | Q2 2027        | One of the two implementations is chosen for Testnet                                                                                        |
+| Confidential Assets   | Post-quantum Confidential Assets on Testnet | Planned     | End 2027       | The full protocol is implemented and independently audited                                                                                  |
+| Confidential Assets   | Mainnet, with one-way migration             | Planned     | Mid 2028       | Testnet validation is complete and integrators are ready                                                                                    |
+| Node and network keys | Follow the Polkadot SDK                     | Monitoring  | Ongoing        | Post-quantum support is available in the Polkadot SDK                                                                                       |
+| EVM keys              | Follow Ethereum and the Polkadot SDK        | Monitoring  | Ongoing        | A post-quantum scheme is agreed for Ethereum wallets or `pallet-revive`                                                                     |
 
 \* Target dates are indicative and subject to change without notice. They reflect our current planning and are not a commitment. Node, network and EVM key timing depends on the Polkadot SDK, the Ethereum ecosystem and standards bodies, and moves with them. We will update this page whenever a stage or target changes.
 
@@ -9010,8 +9010,8 @@ Polymesh's EVM chain IDs across networks:
 | Network               | EVM chain ID | Public RPC URL                           |
 | --------------------- | ------------ | ---------------------------------------- |
 | Local develop runtime | `1641818`    | http://localhost:8545                    |
-| Testnet (v8)          | `1641819`    | https://testnet-evm-rpc.polymesh.live    |
-| Mainnet (v8)          | `1641820`    | https://mainnet-evm-rpc.polymesh.network |
+| Testnet (v8)          | `1641819`    | https://testnet-eth-rpc.polymesh.live    |
+| Mainnet (v8)          | `1641820`    | https://mainnet-eth-rpc.polymesh.network |
 
 :::note POLYX has 6 decimals natively, 18 at the EVM layer
 The runtime's `NativeToEthRatio` of 10<sup>12</sup> scales Polymesh's 6-decimal POLYX up to the 18-decimal wei convention Ethereum tooling expects. So a balance of 1 POLYX appears as `1000000000000000000` over JSON-RPC. Configure wallets with 18 decimals.
@@ -17746,8 +17746,9 @@ v20.0.0 breaks the GraphQL schema in many places, and its database cannot be mig
 - **Assets are held at portfolio and account level.** `Holding` records a balance per portfolio, or per account for v8 account-level holders. `AssetHolder` is the per-identity total. `Nft` is one row per token. v8 allowances and NFT approvals are indexed.
 - **Identity keys are memberships with a time range.** `IdentityKey` records each key's membership of an identity with its role, permissions and the blocks it started and ended at. It replaces `Identity.secondaryAccounts`, `AccountHistory` and `Permissions`.
 - **Relations instead of plain strings.** Many columns that held an id as a string, such as `Leg.from`, `AssetTransaction.fromAccount` and `TrustedClaimIssuer.issuer`, are now relations to `Identity`, `Account`, `Portfolio` or `Asset`, and collections have declared names.
-- **New coverage:** corporate actions with their per-identity tax, ballots and votes, checkpoints and schedules, asset metadata, custom asset types, staking eras, elected validators and slashes, subsidies, NFT approvals and allowances, and confidential asset encryption keys, mediators and shared keys.
+- **New coverage:** corporate actions with their per-identity tax, ballots and votes, checkpoints and schedules, metadata keys and the values that assets and NFTs hold for them, custom asset types, staking eras, elected validators and slashes, subsidies, NFT approvals and allowances, and confidential asset encryption keys, mediators and shared keys.
 - **Chain v8.2.1 support.** The events and calls that chain v8.2 adds are named, where v19.7.1 stores them as `Unknown`. `ConfidentialAccountStateUpdate` records the action behind each new confidential account state, so a wallet that lost its local state can rebuild it.
+- **Agents name their group.** `AssetAgent` records whether an agent is in a built-in group, such as `Full`, or in a custom one. `AssetAgentAction` again covers issuing and redeeming, which v19.7.1 stopped recording at chain v6.0.
 - **Start from any block.** An index started after genesis seeds its entities from chain storage at that block, so balances and holdings are correct from the first block it indexes. `IndexOrigin` records the start block and the fields whose value depends on history before it.
 - **Gaps are recorded.** `IndexerAnomaly` records anything the indexer could not read or reconcile, rather than guessing.
 
@@ -17758,11 +17759,13 @@ For consumers of the GraphQL API:
 1. **Replace block provenance.** Read `createdEvent { block { blockId datetime } }` instead of `createdBlock`, `datetime`, `eventIdx` or `extrinsicIdx`. Order chronologically with `CREATED_EVENT_ID_ASC` / `_DESC` instead of `CREATED_BLOCK_ID_*`. `StakingEvent` is the exception: it keeps `datetime`.
 2. **Read relation ids through their `*Id` column.** A column that was a string id and is now a relation, such as `Leg.from` or `Identity.primaryAccount`, returns an object. Filter and select on `fromId` or `primaryAccountId`, or select fields through the relation.
 3. **Rename the renamed entities and collections.** `TickerExternalAgent*` becomes `AssetAgent*`, `polyxTransactions` becomes `polyxEntries`, `claimsByTargetId` becomes `claims`, and so on. The [full tables](./030-schema-changes.mdx) list every one.
-4. **Replace the removed entities.** `PortfolioMovement`, `NftHolder`, `AccountHistory`, `Permissions`, `ChildIdentity`, `ClaimScope`, `TransferManager`, `AssetPreApproval`, `EvmAccountMapping`, `FoundType` and `Debug` are gone. [Schema Changes](./030-schema-changes.mdx#removed-entities) gives each one's replacement.
+4. **Replace the removed entities.** `PortfolioMovement`, `NftHolder`, `AccountHistory`, `Permissions`, `ChildIdentity`, `ClaimScope`, `TransferManager`, `AssetPreApproval`, `EvmAccountMapping`, `AgentGroupMembership`, `FoundType` and `Debug` are gone. [Schema Changes](./030-schema-changes.mdx#removed-entities) gives each one's replacement.
 5. **Pad the numeric ids.** `Instruction`, `Venue`, `Proposal` and `Authorization` ids are zero-padded to 10 digits (`"0000014712"`, not `"14712"`).
 6. **Read event arguments from `args`.** Values are in the canonical encoding, not `toHuman()` text: integers and balances are decimal strings in base units, moments are milliseconds as decimal strings, accounts are SS58 and assets are their id. Find an entity's events with `refs: { contains: ["asset:0x…"] }`.
 7. **Check what values you depend on.** Claim ids include the issuer, asset-scoped claim scopes from v7 hold the asset id, memos decode as UTF-8 or hex, a settlement records approvals per holder, and `BridgeEvent.amount` is in base units, not whole POLYX. [Data Changes](./050-data-changes.mdx) has the details.
 8. **Update multisig proposal handling.** The `args` of each call in `MultiSigProposal.params` is an object, not a JSON string. `Approved` is gone from the proposal statuses and `Invalidated` is new. See [Multisig proposals](./050-data-changes.mdx#multisig-proposals).
+9. **Read large numbers as strings.** `Instruction.endBlock`, `Instruction.endAfterBlock` and `OffChainReceipt.uid` are now `BigInt`, which GraphQL returns as a string: `"27356300"`, not `27356300`.
+10. **Filter agent actions by `eventId`.** `AssetAgentAction` holds many more rows than v19.7.1 did, most of them NFTs issued and redeemed. See [Agent actions](./050-data-changes.mdx#agent-actions).
 
 For operators: follow [Running the Indexer](./020-running-the-indexer.mdx).
 
@@ -17800,6 +17803,22 @@ Each network has three URLs. Two are pinned to one version and never change what
 Each URL is also served without the network prefix: `graphql-v20.polymesh.live`, `graphql.polymesh.live` and `graphql-v19.polymesh.live` on Testnet, and the same names under `polymesh.network` on Mainnet.
 
 To check which version an endpoint serves, query `subqueryVersions { nodes { version } }`.
+
+### Changes since v20.0.0-alpha.5
+
+This changelog describes `v20.0.0-alpha.6`. If you have already moved to v20 on `v20.0.0-alpha.5`, check these breaking changes. An endpoint has them once it reports `20.0.0-alpha.6` or later.
+
+| Area | Change in v20.0.0-alpha.6 |
+| --- | --- |
+| Metadata keys | `GlobalMetadataKey` is now `MetadataKey`, which also holds local keys. A global key's id is `Global/<keyId>`, not `<keyId>`. `spec` is split into `url`, `description` and `typeDef`. |
+| Asset metadata | `AssetMetadata.scope`, `keyId` and `name` are now on its `key`. `AssetMetadata.keyId` is the `MetadataKey` row's id. A key with nothing set has no `AssetMetadata` row. |
+| Agent groups | `AgentGroupMembership` and `Identity.agentGroups` are removed. Read `groupType` and `customGroup` on `AssetAgent`. `AgentGroup.members` lists `AssetAgent` rows. |
+| Agent actions | `AssetAgentAction` gains issuing, redeeming and other actions, and loses those that no agent did. See [Agent actions](./050-data-changes.mdx#agent-actions). |
+| Large numbers | `Instruction.endBlock`, `Instruction.endAfterBlock`, `OffChainReceipt.uid`, `Proposal.executionScheduledAt` and `Proposal.expiresAt` are returned as strings. |
+
+It also adds NFT metadata (`NftCollectionKey`, `NftMetadata`), `TrustedClaimIssuer.trustedFor` and `Asset.customType`, and corrects `AssetMetadata.isLocked`, which showed some unlocked values as locked.
+
+If you run your own indexer, index again from an empty database to move from `v20.0.0-alpha.5` to `v20.0.0-alpha.6`.
 
 ### Dates
 
@@ -17958,6 +17977,7 @@ Every entity that is updated in place now has both `createdEvent` and `updatedEv
 | `TransferManager` | `TransferCompliance`. 5.0's transfer managers are recorded as transfer conditions. |
 | `AssetPreApproval` | `InstructionAffirmation.isAutomaticallyAffirmed` for what an instruction did. Whether a receiver must affirm is the runtime API `settlementApi.getReceiverAffirmationRequirement(receiver, assetId)`, and a pre-approval alone is the chain storage `asset.preApprovedAsset(did, assetId)`. |
 | `EvmAccountMapping` | `accounts(filter: { evmAddress: { equalTo: $h160 } })`. Whether an address is mapped is the chain storage `revive.originalAccount(h160)`. |
+| `AgentGroupMembership` | `AssetAgent.groupType` and `customGroup`. `AgentGroup.members` now lists `AssetAgent` rows, so read `identityId` where you read `member`. |
 | `FoundType`, `Debug` | None. Internal entities. |
 | `MediatorKey` (type) | `ConfidentialAssetMediator` for the accounts and `ConfidentialAssetEncryptionKey` for the keys. Which key a mediator was paired with is no longer recorded. |
 | `BridgeTx` (type) | The `handle_bridge_tx` call in `MultiSigProposal.params.proposals` |
@@ -17966,9 +17986,9 @@ Every entity that is updated in place now has both `createdEvent` and `updatedEv
 
 | v19.7.1 | v20.0.0 | Notes |
 | --- | --- | --- |
-| `TickerExternalAgent` | `AssetAgent` | `caller` is renamed `identity`. Filter on `identityId`, not `callerId`. |
+| `TickerExternalAgent` | `AssetAgent` | `caller` is renamed `identity`. Filter on `identityId`, not `callerId`. `groupType` and `customGroup` added: the group the agent is in now. |
 | `TickerExternalAgentHistory` | `AssetAgentHistory` | `type` is the `AgentHistoryType` enum instead of a string. No `updatedEvent`. |
-| `TickerExternalAgentAction` | `AssetAgentAction` | `caller` is renamed `identity` |
+| `TickerExternalAgentAction` | `AssetAgentAction` | `caller` keeps its name. `eventId` names the action, which can differ from the `eventId` of its `createdEvent`. See [Agent actions](./050-data-changes.mdx#agent-actions). |
 
 The collection queries follow: `tickerExternalAgents`, `tickerExternalAgentHistories` and `tickerExternalAgentActions` become `assetAgents`, `assetAgentHistories` and `assetAgentActions`.
 
@@ -17984,7 +18004,10 @@ The collection queries follow: `tickerExternalAgents`, `tickerExternalAgentHisto
 | `NftApproval`, `NftOperatorApproval` | v8 per-token and per-collection NFT approvals |
 | `AssetAllowance` | v8 ERC-20-style spending allowances between accounts |
 | `AssetAgent`, `AssetAgentHistory`, `AssetAgentAction` | Renamed from `TickerExternalAgent*` (see above) |
-| `AssetMetadata`, `GlobalMetadataKey` | Asset metadata keys and their current values, and the chain-wide global key registry. `GlobalMetadataKey.spec` is JSON text of `{ url, description, typeDef }`. |
+| `MetadataKey` | Every metadata key with its definition: `scope` (`Global` or `Local`), `keyId`, `name`, `url`, `description` and `typeDef`, and the `asset` a local key belongs to. The id is `Global/<keyId>` or `<assetId>/Local/<keyId>`. |
+| `AssetMetadata` | An asset's own value for a metadata `key`, with its lock and expiry. A key that the asset has set nothing for has no row here, only its `MetadataKey`. |
+| `NftCollectionKey` | Each metadata key that every token of an NFT collection is minted with a value for |
+| `NftMetadata` | Each token's value for one of its collection's keys, such as its image or a trait. It stays after the token is burned. |
 | `CustomAssetType` | Registered custom asset types: id and name |
 | `CorporateAction` | Corporate actions, with record date, targets, default withholding tax and per-identity tax overrides |
 | `CorporateBallot`, `CorporateBallotVote` | Shareholder ballots and their votes |
@@ -18007,9 +18030,8 @@ The table leaves out the changes to every entity listed [above](#changes-to-ever
 | Entity | Change |
 | --- | --- |
 | `Account` | `permissions` removed: read the active `IdentityKey`'s `permissions`. `eventId` removed. `keyRole` added (`PrimaryKey`, `SecondaryKey`, `MultiSigSigner`, `Unlinked`). |
-| `AgentGroup` | `asset` relation added |
-| `AgentGroupMembership` | `member` is an `Identity` relation: read `memberId` |
-| `Asset` | `isUniquenessRequired` removed. `assetId` and `holderCount` added. `holderCount` counts NFT collection holders too. |
+| `AgentGroup` | `asset` relation added. `members` lists `AssetAgent` rows. |
+| `Asset` | `isUniquenessRequired` removed. `assetId`, `holderCount`, `nftCollectionId` and `customType` added. `holderCount` counts NFT collection holders too. `nftCollectionId` is the chain's id of the asset's NFT collection. `customType` is null for a built-in type. |
 | `AssetHolder` | `nftCount` added. `AssetHolder` is now the per-identity total for fungible and NFT assets alike. |
 | `AssetMandatoryMediator` | `identity` relation added (`identityId` unchanged). `addedBy` is nullable. |
 | `AssetTransaction` | `fromAccount` and `toAccount` are `Account` relations: read `fromAccountId` and `toAccountId`. `isInternalTransfer`, `memo` and `address` added, absorbing `PortfolioMovement`. A scheduled transaction, which had a null `extrinsicIdx`, now has a null `createdEvent { extrinsic }`. |
@@ -18027,7 +18049,7 @@ The table leaves out the changes to every entity listed [above](#changes-to-ever
 | `Extrinsic` | `paramsTxt` removed. `args`, `batchFailed` and `events` added. |
 | `FundraiserTierJson` | `price`, `remaining` and `total` are decimal strings (`"123"`, not `"123n"`) |
 | `Identity` | `primaryAccount` is an `Account` relation: read `primaryAccountId`. `secondaryAccounts`, `heldNfts`, `children` and `eventId` removed. |
-| `Instruction` | `legCount`, `rejectedBy` and `rejectedBySigner` added |
+| `Instruction` | `endBlock` and `endAfterBlock` are `BigInt`, returned as strings. `legCount`, `rejectedBy` and `rejectedBySigner` added |
 | `InstructionAffirmation` | `identity` and `account` are relations: read `identityId` and `accountId`. `portfolios` removed: one row per holder, with `portfolioId` or `accountId`. `affirmedBy` and `signer` added. |
 | `InstructionEvent` | `identity`, `portfolio` and `account` are relations: read `identityId`, `portfolioId` and `accountId`. `signer` added. |
 | `InstructionParty` | `identity` is a relation: read `identityId`. `portfolios` removed. |
@@ -18038,15 +18060,15 @@ The table leaves out the changes to every entity listed [above](#changes-to-ever
 | `MultiSigProposal` | `creatorAccount` is an `Account` relation: read `creatorAccountId`. `expiresAt` and `failureReason` added. |
 | `MultiSigProposalParams` | `bridge` removed and `batchCall` added. `expiry` is a decimal string of milliseconds without separators. See [Multisig proposals](./050-data-changes.mdx#multisig-proposals). |
 | `MultiSigSigner` | `signerAccount` relation added |
-| `OffChainReceipt` | `signer` is an `Account` relation: read `signerId` |
+| `OffChainReceipt` | `uid` is a `BigInt`, returned as a string. `signer` is an `Account` relation: read `signerId` |
 | `Portfolio` | No field changes apart from the common ones |
-| `Proposal` | `balance` removed: read the chain storage `pips.deposits(pipId, proposer)`. `owner` is nullable. `snapshotId`, `skippedCount`, `executionScheduledAt`, `expiresAt` and `closedEvent` added. |
+| `Proposal` | `balance` removed: read the chain storage `pips.deposits(pipId, proposer)`. `owner` is nullable. `snapshotId`, `skippedCount`, `executionScheduledAt`, `expiresAt` and `closedEvent` added. `executionScheduledAt` and `expiresAt` are block numbers, as `BigInt`. |
 | `ProposalVote` | `account` is an `Account` relation: read `accountId` |
 | `SingleProposal` | `args` is an object in the [canonical encoding](./050-data-changes.mdx#event-and-call-arguments), not a JSON string, and is nullable |
 | `StakingEvent` | `stashAccount` removed: `stash` is an `Account` relation, so read `stashId`. `rewardDestinationAccount` is an `Account` relation: read `rewardDestinationAccountId`. `eraIndex` and `validator` added. |
 | `Sto` | `raisingAsset` relation (`raisingAssetId` unchanged), null for an off-chain raising asset. `tiers` amounts are decimal strings. |
 | `TransferComplianceExemption` | `exemptedEntity` relation (`exemptedEntityId` unchanged) |
-| `TrustedClaimIssuer` | `issuer` is an `Identity` relation: read `issuerId` |
+| `TrustedClaimIssuer` | `issuer` is an `Identity` relation: read `issuerId`. `trustedFor` added: the claim types the issuer is trusted for, as JSON text. See [Assets and holdings](./050-data-changes.mdx#assets-and-holdings). |
 
 ### Enum changes
 
@@ -18060,7 +18082,7 @@ The table leaves out the changes to every entity listed [above](#changes-to-ever
 | `AuthorizationStatusEnum` | `RetryLimitReached` added |
 | `MultiSigProposalStatusEnum` | `Approved` removed, `Invalidated` added |
 | `EventIdEnum`, `CallIdEnum`, `ModuleIdEnum` | Values added for events, calls and pallets up to chain v8.2.1, and `seeding` / `Seeded` for the synthetic seed event |
-| New | `AccountKeyRole`, `AgentHistoryType`, `AnomalyKind`, `ConfidentialAccountStateUpdateKind`, `CorporateActionKind`, `EntryDirection`, `HoldReason`, `HolderKind`, `IdentityKeyRole`, `MetadataScope`, `MovementKind`, `PolyxPool`, `TargetTreatment` |
+| New | `AccountKeyRole`, `AgentGroupType`, `AgentHistoryType`, `AnomalyKind`, `ConfidentialAccountStateUpdateKind`, `CorporateActionKind`, `EntryDirection`, `HoldReason`, `HolderKind`, `IdentityKeyRole`, `MetadataScope`, `MovementKind`, `PolyxPool`, `TargetTreatment` |
 
 ### Renamed collections
 
@@ -18094,10 +18116,12 @@ Collections that point at an entity used to get names generated from the column,
 ### New collections
 
 - **`Account`:** `keyAssignments`, `holdings`, `legsOut`, `legsIn`, `transfersOut`, `transfersIn`, `polyxEntries`, `stakingEvents`, `validatorEras`, `validatorSlashes`, `authorizationsReceived`, `signerOf`, `subsidiesPaid`, `subsidiesReceived`, `allowancesGranted`, `allowancesReceived`, `nftApprovalsGranted`, `nftApprovalsReceived`, `nftOperatorApprovalsGranted`, `nftOperatorApprovalsReceived`
-- **`Identity`:** `keys`, `holdings`, `instructionParties`, `authorizationsReceived`, `agentGroups`, `polyxEntries`, `distributions`
-- **`Asset`:** `holdings`, `nfts`, `metadata`, `distributions`, `corporateActions`, `checkpoints`, `checkpointSchedules`, `ballots`, `statTypes`, `transferCompliances`, `transferComplianceExemptions`, `agentGroups`, `fundings`, `allowances`, `nftApprovals`, `nftOperatorApprovals`
+- **`Identity`:** `keys`, `holdings`, `instructionParties`, `authorizationsReceived`, `polyxEntries`, `distributions`
+- **`Asset`:** `holdings`, `nfts`, `metadata`, `metadataKeys`, `collectionKeys`, `nftMetadata`, `distributions`, `corporateActions`, `checkpoints`, `checkpointSchedules`, `ballots`, `statTypes`, `transferCompliances`, `transferComplianceExemptions`, `agentGroups`, `fundings`, `allowances`, `nftApprovals`, `nftOperatorApprovals`
 - **`Portfolio`:** `holdings`, `legsOut`, `legsIn`
 - **`AssetHolder`:** `holdings`
+- **`Nft`:** `metadata`, `approvals`
+- **`MetadataKey`:** `assetValues`, `collectionKeys`, `nftValues`
 - **`Leg`:** `offChainReceipts`
 - **`Sto`:** `investments`
 - **`Extrinsic`:** `events`
@@ -18363,6 +18387,59 @@ query HeldNfts($did: String!, $assetId: String!) {
 
 For a count per collection, read `AssetHolder.nftCount` or `Holding.nftCount`.
 
+### Metadata of an NFT
+
+v19.7.1 didn't index NFT metadata, so a token's image and traits had to be read from the chain or from the arguments of the call that minted it. v20.0.0 stores each token's value for every key its collection requires:
+
+```graphql title="v20.0.0"
+query NftMetadata($assetId: String!, $nftId: BigFloat!) {
+  nfts(filter: { assetId: { equalTo: $assetId }, nftId: { equalTo: $nftId } }) {
+    nodes {
+      nftId
+      metadata {
+        nodes {
+          value
+          key {
+            name
+            scope
+            typeDef
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+To find a collection's tokens by a trait, filter `nftMetadata` by `assetId`, `keyId` and `value`. `keyId` is the id of the `MetadataKey` row, such as `Global/2` or `<assetId>/Local/1`. `value` is not indexed, so always filter on `assetId` and `keyId` with it.
+
+A token with no image of its own may use the collection's, which is in the asset's `metadata`.
+
+### Metadata of an asset
+
+An asset's value links to its key, which holds the name and definition:
+
+```graphql title="v20.0.0"
+query AssetMetadata($assetId: String!) {
+  assetMetadata(filter: { assetId: { equalTo: $assetId } }) {
+    nodes {
+      value
+      isLocked
+      lockedUntil
+      key {
+        scope
+        keyId
+        name
+        description
+        typeDef
+      }
+    }
+  }
+}
+```
+
+This lists only the keys that the asset has set something for. For the local keys registered on the asset, with or without a value, read `metadataKeys(filter: { assetId: { equalTo: $assetId } })`.
+
 ### Movements between an identity's own portfolios
 
 ```graphql title="v19.7.1"
@@ -18481,6 +18558,11 @@ query AgentOf($did: String!) {
   assetAgents(filter: { identityId: { equalTo: $did } }) {
     nodes {
       assetId
+      groupType
+      customGroup {
+        id
+        permissions
+      }
       createdEvent {
         block {
           datetime
@@ -18490,6 +18572,8 @@ query AgentOf($did: String!) {
   }
 }
 ```
+
+`groupType` is `Full`, `ExceptMeta`, `PolymeshV1CAA`, `PolymeshV1PIA` or `Custom`. `customGroup` is null unless it is `Custom`. To list the members of one custom group, filter `assetAgents` on `customGroupId`, which is `<assetId>/<groupId>`.
 
 ### An identity's claims
 
@@ -18795,6 +18879,11 @@ The special-purpose `Event` columns are gone too. Read the equivalent value from
 | `fundraiserOfferingAsset` | `refs`, or the `Sto` row |
 | `transferTo` | `args`, or the `AssetTransaction` / `PolyxEntry` row |
 
+### Large numbers and dates
+
+- **Numbers that can exceed 32 bits are strings.** `Instruction.endBlock`, `Instruction.endAfterBlock` and `OffChainReceipt.uid` were `Int` in v19.7.1 and are `BigInt` in v20.0.0, which GraphQL returns as a string. Receipt numbers above 2<sup>53</sup> keep every digit, so don't convert them with `Number()`.
+- **Dates stop at 30 December 9999.** The chain accepts later moments than a date can hold, for example as an expiry. The index stores any of them as `9999-12-30T18:30:00` UTC.
+
 ### Padded ids
 
 `Instruction`, `Venue`, `Proposal` and `Authorization` ids are zero-padded to 10 digits, so that ordering by id is numeric: `"0000014712"`, not `"14712"`. Any filter or lookup on these ids must use the padded form, including relation ids such as `Leg.instructionId` and `ProposalVote.proposalId`. Pad user input with `id.padStart(10, "0")`.
@@ -18853,7 +18942,23 @@ The special-purpose `Event` columns are gone too. Read the equivalent value from
 - **A distribution's remaining amount falls** as benefits are claimed.
 - **Distribution tax and payments match what the chain paid.** Withheld tax is rounded to the nearest base unit, not down. From chain v5.0, `DistributionPayment.amountAfterTax` is rounded down to a whole unit when the currency is indivisible, so a benefit of 10 units taxed at 1% is `9000000`, not `9900000`.
 - **A repeated NFT id is listed once** in the `AssetTransaction` of a move within one identity.
-- **Agents:** an asset's creator is its Full agent, both before chain v3.2, which emitted no event, and later unless the creating extrinsic says otherwise. From chain v7.4, an asset's previous owner leaves its agents. Holder freezes, forced transfers and ticker links are recorded as agent actions.
+- **Custom asset types:** `Asset.customType` links an asset to its registered custom type. An NFT collection can name a type id that isn't registered yet. `Asset.type` and `customType` are null until it is, and `customTypeId` holds the id.
+- **Default trusted claim issuers list what they are trusted for.** `TrustedClaimIssuer.trustedFor` is JSON text: `{"any":null}` for every claim type, or a list such as `{"specific":[{"accredited":null},{"custom":10}]}`, where a custom claim type is given by its id.
+- **Metadata values keep every byte.** `AssetMetadata.value` and `NftMetadata.value` are text when the bytes are valid UTF-8 without NULs, and otherwise the `0x` hex of all of them.
+- **A metadata lock can end without an event.** `AssetMetadata.isLocked` stays true after a timed lock ends, so compare `lockedUntil` with the current time.
+- **Agents:** an asset's creator is its Full agent, both before chain v3.2, which emitted no event, and later unless the creating extrinsic says otherwise. From chain v7.4, an asset's previous owner leaves its agents.
+
+### Agent actions
+
+`AssetAgentAction` replaces `TickerExternalAgentAction`. It records what an asset's agents did, and which actions it covers has changed:
+
+- **Issuing and redeeming are recorded on every runtime**, as `Issued` and `Redeemed` in the `asset` pallet, and `IssuedNFT` and `RedeemedNFT` in the `nft` pallet. v19.7.1 recorded no issuing or redeeming from chain v6.0 on, and never recorded it for NFTs.
+- **`eventId` names the action, not always the event.** From chain v6.0, issuing emits `AssetBalanceUpdated`, so an `Issued` action has a `createdEvent` whose `eventId` is `AssetBalanceUpdated`.
+- **Also newly recorded:** creating an asset or an NFT collection, NFT controller transfers, setting transfer conditions, reclaiming a distribution, freezing holders or NFTs, forced transfers, and linking or unlinking a ticker.
+- **Benefits an agent pushes to a holder are recorded. Benefits that holders claim for themselves are not.** v19.7.1 recorded both.
+- **No longer recorded, because no agent did them:** asset pre-approvals (`PreApprovedAsset`, `RemovePreApprovedAsset`), ballot votes (`VoteCast`), affirmation exemptions (`AssetAffirmationExemption`, `RemoveAssetAffirmationExemption`), `VenueUnauthorized`, checkpoints created by a schedule, and the `IdentifiersUpdated` that is part of creating an asset. All of them are still in `events`.
+
+The table is much larger as a result: about 57,000 rows on Mainnet, nearly all of them NFTs issued and redeemed. Filter on `eventId` or `palletName` to leave those out.
 
 ### Governance, multisigs and staking
 
@@ -18909,7 +19014,7 @@ Routine releases, such as bug fixes and new chain support that leave the schema 
 
 ### Releases
 
-- **[v19.7.1 → v20.0.0](./v19.7-to-v20.0/)**: the schema redesign. Every entity records the event that created and last updated it. POLYX is a double-entry ledger matched to chain balances. Asset holdings are kept at portfolio and account level, with one row per NFT. Identity keys are time-bounded memberships. Corporate actions, checkpoints, ballots, eras, validators and slashes are newly indexed. Chain v8.2.1 is supported, including the account state updates that confidential wallets recover from. An index can start from any block. This release breaks the schema in many places and needs a new database, indexed again from genesis or seeded at a start block.
+- **[v19.7.1 → v20.0.0](./v19.7-to-v20.0/)**: the schema redesign. Every entity records the event that created and last updated it. POLYX is a double-entry ledger matched to chain balances. Asset holdings are kept at portfolio and account level, with one row per NFT. Identity keys are time-bounded memberships. Corporate actions, checkpoints, ballots, eras, validators, slashes and NFT metadata are newly indexed. Chain v8.2.1 is supported, including the account state updates that confidential wallets recover from. An index can start from any block. This release breaks the schema in many places and needs a new database, indexed again from genesis or seeded at a start block.
 
 ---
 
@@ -19412,7 +19517,7 @@ The Polymesh Bug Bounty Program is governed by the [Bug Bounty Rules, Terms and 
 - [Mainnet SubQuery GraphQL API, v20](https://mainnet-graphql-v20.polymesh.network/)
 - [Mainnet REST API Swagger Docs](https://mainnet-restapi.polymesh.network/)
 - [Polymesh Explorer (Subscan)](https://polymesh.subscan.io/)
-- Mainnet EVM RPC: [https://mainnet-evm-rpc.polymesh.network](https://mainnet-evm-rpc.polymesh.network)
+- Mainnet EVM RPC: [https://mainnet-eth-rpc.polymesh.network](https://mainnet-eth-rpc.polymesh.network)
 - [Mainnet EVM Explorer (Blockscout)](https://blockscout.polymesh.network/)
 
 ### Testnet
@@ -19425,7 +19530,7 @@ The Polymesh Bug Bounty Program is governed by the [Bug Bounty Rules, Terms and 
 - [Testnet SubQuery GraphQL API, v20](https://testnet-graphql-v20.polymesh.live/)
 - [Testnet REST API Swagger Docs](https://testnet-restapi.polymesh.live/)
 - [Polymesh Testnet Explorer (Subscan)](https://polymesh-testnet.subscan.io/)
-- Testnet EVM RPC: [https://testnet-evm-rpc.polymesh.live](https://testnet-evm-rpc.polymesh.live)
+- Testnet EVM RPC: [https://testnet-eth-rpc.polymesh.live](https://testnet-eth-rpc.polymesh.live)
 - [Testnet EVM Explorer (Blockscout)](https://blockscout.polymesh.live/)
 - [Testnet Confidential Assets UI](https://testnet-confidential.polymesh.live/)
 

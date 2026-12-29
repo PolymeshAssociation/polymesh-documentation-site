@@ -548,8 +548,8 @@ Polymesh's EVM chain IDs across networks:
 | Network               | EVM chain ID | Public RPC URL                           |
 | --------------------- | ------------ | ---------------------------------------- |
 | Local develop runtime | `1641818`    | http://localhost:8545                    |
-| Testnet (v8)          | `1641819`    | https://testnet-evm-rpc.polymesh.live    |
-| Mainnet (v8)          | `1641820`    | https://mainnet-evm-rpc.polymesh.network |
+| Testnet (v8)          | `1641819`    | https://testnet-eth-rpc.polymesh.live    |
+| Mainnet (v8)          | `1641820`    | https://mainnet-eth-rpc.polymesh.network |
 
 :::note POLYX has 6 decimals natively, 18 at the EVM layer
 The runtime's `NativeToEthRatio` of 10<sup>12</sup> scales Polymesh's 6-decimal POLYX up to the 18-decimal wei convention Ethereum tooling expects. So a balance of 1 POLYX appears as `1000000000000000000` over JSON-RPC. Configure wallets with 18 decimals.

@@ -1,6 +1,6 @@
 # SubQuery v20.0.0 - Query Migration
 
-> Before-and-after GraphQL queries for moving common Polymesh SubQuery lookups from v19.7.1 to v20.0.0 - provenance, POLYX history and balances, identity keys, holdings, NFTs, portfolio movements, events, agents, claims, settlement, staking rewards, multisig proposals and confidential assets.
+> Before-and-after GraphQL queries for moving common Polymesh SubQuery lookups from v19.7.1 to v20.0.0 - provenance, POLYX history and balances, identity keys, holdings, NFTs and their metadata, portfolio movements, events, agents, claims, settlement, staking rewards, multisig proposals and confidential assets.
 
 Each section shows a common v19.7.1 query and its v20.0.0 replacement. Every v20.0.0 query on this page has been run against a v20.0.0 index of Testnet. For the full list of changes, see [Schema Changes](./030-schema-changes.mdx).
 
@@ -255,6 +255,59 @@ query HeldNfts($did: String!, $assetId: String!) {
 
 For a count per collection, read `AssetHolder.nftCount` or `Holding.nftCount`.
 
+## Metadata of an NFT
+
+v19.7.1 didn't index NFT metadata, so a token's image and traits had to be read from the chain or from the arguments of the call that minted it. v20.0.0 stores each token's value for every key its collection requires:
+
+```graphql title="v20.0.0"
+query NftMetadata($assetId: String!, $nftId: BigFloat!) {
+  nfts(filter: { assetId: { equalTo: $assetId }, nftId: { equalTo: $nftId } }) {
+    nodes {
+      nftId
+      metadata {
+        nodes {
+          value
+          key {
+            name
+            scope
+            typeDef
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+To find a collection's tokens by a trait, filter `nftMetadata` by `assetId`, `keyId` and `value`. `keyId` is the id of the `MetadataKey` row, such as `Global/2` or `<assetId>/Local/1`. `value` is not indexed, so always filter on `assetId` and `keyId` with it.
+
+A token with no image of its own may use the collection's, which is in the asset's `metadata`.
+
+## Metadata of an asset
+
+An asset's value links to its key, which holds the name and definition:
+
+```graphql title="v20.0.0"
+query AssetMetadata($assetId: String!) {
+  assetMetadata(filter: { assetId: { equalTo: $assetId } }) {
+    nodes {
+      value
+      isLocked
+      lockedUntil
+      key {
+        scope
+        keyId
+        name
+        description
+        typeDef
+      }
+    }
+  }
+}
+```
+
+This lists only the keys that the asset has set something for. For the local keys registered on the asset, with or without a value, read `metadataKeys(filter: { assetId: { equalTo: $assetId } })`.
+
 ## Movements between an identity's own portfolios
 
 ```graphql title="v19.7.1"
@@ -373,6 +426,11 @@ query AgentOf($did: String!) {
   assetAgents(filter: { identityId: { equalTo: $did } }) {
     nodes {
       assetId
+      groupType
+      customGroup {
+        id
+        permissions
+      }
       createdEvent {
         block {
           datetime
@@ -382,6 +440,8 @@ query AgentOf($did: String!) {
   }
 }
 ```
+
+`groupType` is `Full`, `ExceptMeta`, `PolymeshV1CAA`, `PolymeshV1PIA` or `Custom`. `customGroup` is null unless it is `Custom`. To list the members of one custom group, filter `assetAgents` on `customGroupId`, which is `<assetId>/<groupId>`.
 
 ## An identity's claims
 

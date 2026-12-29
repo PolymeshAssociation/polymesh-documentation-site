@@ -1,6 +1,6 @@
 # SubQuery v20.0.0 - Data Changes
 
-> Values in the Polymesh SubQuery indexer that keep their field but change meaning, encoding or coverage from v19.7.1 to v20.0.0 - canonical event arguments, padded ids, claim ids and scopes, memos, POLYX, keys and permissions, settlement, assets, governance, multisig proposals and confidential assets.
+> Values in the Polymesh SubQuery indexer that keep their field but change meaning, encoding or coverage from v19.7.1 to v20.0.0 - canonical event arguments, padded ids, claim ids and scopes, memos, POLYX, keys and permissions, settlement, assets, agent actions, governance, multisig proposals and confidential assets.
 
 These changes keep a field's name but change what it holds. A query that still runs against v20.0.0 can return different values, so check this list for every field you read.
 
@@ -39,6 +39,11 @@ The special-purpose `Event` columns are gone too. Read the equivalent value from
 | `corporateActionTicker` | `refs` (`asset:` / `ticker:`), or the `CorporateAction` row |
 | `fundraiserOfferingAsset` | `refs`, or the `Sto` row |
 | `transferTo` | `args`, or the `AssetTransaction` / `PolyxEntry` row |
+
+## Large numbers and dates
+
+- **Numbers that can exceed 32 bits are strings.** `Instruction.endBlock`, `Instruction.endAfterBlock` and `OffChainReceipt.uid` were `Int` in v19.7.1 and are `BigInt` in v20.0.0, which GraphQL returns as a string. Receipt numbers above 2<sup>53</sup> keep every digit, so don't convert them with `Number()`.
+- **Dates stop at 30 December 9999.** The chain accepts later moments than a date can hold, for example as an expiry. The index stores any of them as `9999-12-30T18:30:00` UTC.
 
 ## Padded ids
 
@@ -98,7 +103,23 @@ The special-purpose `Event` columns are gone too. Read the equivalent value from
 - **A distribution's remaining amount falls** as benefits are claimed.
 - **Distribution tax and payments match what the chain paid.** Withheld tax is rounded to the nearest base unit, not down. From chain v5.0, `DistributionPayment.amountAfterTax` is rounded down to a whole unit when the currency is indivisible, so a benefit of 10 units taxed at 1% is `9000000`, not `9900000`.
 - **A repeated NFT id is listed once** in the `AssetTransaction` of a move within one identity.
-- **Agents:** an asset's creator is its Full agent, both before chain v3.2, which emitted no event, and later unless the creating extrinsic says otherwise. From chain v7.4, an asset's previous owner leaves its agents. Holder freezes, forced transfers and ticker links are recorded as agent actions.
+- **Custom asset types:** `Asset.customType` links an asset to its registered custom type. An NFT collection can name a type id that isn't registered yet. `Asset.type` and `customType` are null until it is, and `customTypeId` holds the id.
+- **Default trusted claim issuers list what they are trusted for.** `TrustedClaimIssuer.trustedFor` is JSON text: `{"any":null}` for every claim type, or a list such as `{"specific":[{"accredited":null},{"custom":10}]}`, where a custom claim type is given by its id.
+- **Metadata values keep every byte.** `AssetMetadata.value` and `NftMetadata.value` are text when the bytes are valid UTF-8 without NULs, and otherwise the `0x` hex of all of them.
+- **A metadata lock can end without an event.** `AssetMetadata.isLocked` stays true after a timed lock ends, so compare `lockedUntil` with the current time.
+- **Agents:** an asset's creator is its Full agent, both before chain v3.2, which emitted no event, and later unless the creating extrinsic says otherwise. From chain v7.4, an asset's previous owner leaves its agents.
+
+## Agent actions
+
+`AssetAgentAction` replaces `TickerExternalAgentAction`. It records what an asset's agents did, and which actions it covers has changed:
+
+- **Issuing and redeeming are recorded on every runtime**, as `Issued` and `Redeemed` in the `asset` pallet, and `IssuedNFT` and `RedeemedNFT` in the `nft` pallet. v19.7.1 recorded no issuing or redeeming from chain v6.0 on, and never recorded it for NFTs.
+- **`eventId` names the action, not always the event.** From chain v6.0, issuing emits `AssetBalanceUpdated`, so an `Issued` action has a `createdEvent` whose `eventId` is `AssetBalanceUpdated`.
+- **Also newly recorded:** creating an asset or an NFT collection, NFT controller transfers, setting transfer conditions, reclaiming a distribution, freezing holders or NFTs, forced transfers, and linking or unlinking a ticker.
+- **Benefits an agent pushes to a holder are recorded. Benefits that holders claim for themselves are not.** v19.7.1 recorded both.
+- **No longer recorded, because no agent did them:** asset pre-approvals (`PreApprovedAsset`, `RemovePreApprovedAsset`), ballot votes (`VoteCast`), affirmation exemptions (`AssetAffirmationExemption`, `RemoveAssetAffirmationExemption`), `VenueUnauthorized`, checkpoints created by a schedule, and the `IdentifiersUpdated` that is part of creating an asset. All of them are still in `events`.
+
+The table is much larger as a result: about 57,000 rows on Mainnet, nearly all of them NFTs issued and redeemed. Filter on `eventId` or `palletName` to leave those out.
 
 ## Governance, multisigs and staking
 

@@ -38,6 +38,7 @@ Every entity that is updated in place now has both `createdEvent` and `updatedEv
 | `TransferManager` | `TransferCompliance`. 5.0's transfer managers are recorded as transfer conditions. |
 | `AssetPreApproval` | `InstructionAffirmation.isAutomaticallyAffirmed` for what an instruction did. Whether a receiver must affirm is the runtime API `settlementApi.getReceiverAffirmationRequirement(receiver, assetId)`, and a pre-approval alone is the chain storage `asset.preApprovedAsset(did, assetId)`. |
 | `EvmAccountMapping` | `accounts(filter: { evmAddress: { equalTo: $h160 } })`. Whether an address is mapped is the chain storage `revive.originalAccount(h160)`. |
+| `AgentGroupMembership` | `AssetAgent.groupType` and `customGroup`. `AgentGroup.members` now lists `AssetAgent` rows, so read `identityId` where you read `member`. |
 | `FoundType`, `Debug` | None. Internal entities. |
 | `MediatorKey` (type) | `ConfidentialAssetMediator` for the accounts and `ConfidentialAssetEncryptionKey` for the keys. Which key a mediator was paired with is no longer recorded. |
 | `BridgeTx` (type) | The `handle_bridge_tx` call in `MultiSigProposal.params.proposals` |
@@ -46,9 +47,9 @@ Every entity that is updated in place now has both `createdEvent` and `updatedEv
 
 | v19.7.1 | v20.0.0 | Notes |
 | --- | --- | --- |
-| `TickerExternalAgent` | `AssetAgent` | `caller` is renamed `identity`. Filter on `identityId`, not `callerId`. |
+| `TickerExternalAgent` | `AssetAgent` | `caller` is renamed `identity`. Filter on `identityId`, not `callerId`. `groupType` and `customGroup` added: the group the agent is in now. |
 | `TickerExternalAgentHistory` | `AssetAgentHistory` | `type` is the `AgentHistoryType` enum instead of a string. No `updatedEvent`. |
-| `TickerExternalAgentAction` | `AssetAgentAction` | `caller` is renamed `identity` |
+| `TickerExternalAgentAction` | `AssetAgentAction` | `caller` keeps its name. `eventId` names the action, which can differ from the `eventId` of its `createdEvent`. See [Agent actions](./050-data-changes.mdx#agent-actions). |
 
 The collection queries follow: `tickerExternalAgents`, `tickerExternalAgentHistories` and `tickerExternalAgentActions` become `assetAgents`, `assetAgentHistories` and `assetAgentActions`.
 
@@ -64,7 +65,10 @@ The collection queries follow: `tickerExternalAgents`, `tickerExternalAgentHisto
 | `NftApproval`, `NftOperatorApproval` | v8 per-token and per-collection NFT approvals |
 | `AssetAllowance` | v8 ERC-20-style spending allowances between accounts |
 | `AssetAgent`, `AssetAgentHistory`, `AssetAgentAction` | Renamed from `TickerExternalAgent*` (see above) |
-| `AssetMetadata`, `GlobalMetadataKey` | Asset metadata keys and their current values, and the chain-wide global key registry. `GlobalMetadataKey.spec` is JSON text of `{ url, description, typeDef }`. |
+| `MetadataKey` | Every metadata key with its definition: `scope` (`Global` or `Local`), `keyId`, `name`, `url`, `description` and `typeDef`, and the `asset` a local key belongs to. The id is `Global/<keyId>` or `<assetId>/Local/<keyId>`. |
+| `AssetMetadata` | An asset's own value for a metadata `key`, with its lock and expiry. A key that the asset has set nothing for has no row here, only its `MetadataKey`. |
+| `NftCollectionKey` | Each metadata key that every token of an NFT collection is minted with a value for |
+| `NftMetadata` | Each token's value for one of its collection's keys, such as its image or a trait. It stays after the token is burned. |
 | `CustomAssetType` | Registered custom asset types: id and name |
 | `CorporateAction` | Corporate actions, with record date, targets, default withholding tax and per-identity tax overrides |
 | `CorporateBallot`, `CorporateBallotVote` | Shareholder ballots and their votes |
@@ -87,9 +91,8 @@ The table leaves out the changes to every entity listed [above](#changes-to-ever
 | Entity | Change |
 | --- | --- |
 | `Account` | `permissions` removed: read the active `IdentityKey`'s `permissions`. `eventId` removed. `keyRole` added (`PrimaryKey`, `SecondaryKey`, `MultiSigSigner`, `Unlinked`). |
-| `AgentGroup` | `asset` relation added |
-| `AgentGroupMembership` | `member` is an `Identity` relation: read `memberId` |
-| `Asset` | `isUniquenessRequired` removed. `assetId` and `holderCount` added. `holderCount` counts NFT collection holders too. |
+| `AgentGroup` | `asset` relation added. `members` lists `AssetAgent` rows. |
+| `Asset` | `isUniquenessRequired` removed. `assetId`, `holderCount`, `nftCollectionId` and `customType` added. `holderCount` counts NFT collection holders too. `nftCollectionId` is the chain's id of the asset's NFT collection. `customType` is null for a built-in type. |
 | `AssetHolder` | `nftCount` added. `AssetHolder` is now the per-identity total for fungible and NFT assets alike. |
 | `AssetMandatoryMediator` | `identity` relation added (`identityId` unchanged). `addedBy` is nullable. |
 | `AssetTransaction` | `fromAccount` and `toAccount` are `Account` relations: read `fromAccountId` and `toAccountId`. `isInternalTransfer`, `memo` and `address` added, absorbing `PortfolioMovement`. A scheduled transaction, which had a null `extrinsicIdx`, now has a null `createdEvent { extrinsic }`. |
@@ -107,7 +110,7 @@ The table leaves out the changes to every entity listed [above](#changes-to-ever
 | `Extrinsic` | `paramsTxt` removed. `args`, `batchFailed` and `events` added. |
 | `FundraiserTierJson` | `price`, `remaining` and `total` are decimal strings (`"123"`, not `"123n"`) |
 | `Identity` | `primaryAccount` is an `Account` relation: read `primaryAccountId`. `secondaryAccounts`, `heldNfts`, `children` and `eventId` removed. |
-| `Instruction` | `legCount`, `rejectedBy` and `rejectedBySigner` added |
+| `Instruction` | `endBlock` and `endAfterBlock` are `BigInt`, returned as strings. `legCount`, `rejectedBy` and `rejectedBySigner` added |
 | `InstructionAffirmation` | `identity` and `account` are relations: read `identityId` and `accountId`. `portfolios` removed: one row per holder, with `portfolioId` or `accountId`. `affirmedBy` and `signer` added. |
 | `InstructionEvent` | `identity`, `portfolio` and `account` are relations: read `identityId`, `portfolioId` and `accountId`. `signer` added. |
 | `InstructionParty` | `identity` is a relation: read `identityId`. `portfolios` removed. |
@@ -118,15 +121,15 @@ The table leaves out the changes to every entity listed [above](#changes-to-ever
 | `MultiSigProposal` | `creatorAccount` is an `Account` relation: read `creatorAccountId`. `expiresAt` and `failureReason` added. |
 | `MultiSigProposalParams` | `bridge` removed and `batchCall` added. `expiry` is a decimal string of milliseconds without separators. See [Multisig proposals](./050-data-changes.mdx#multisig-proposals). |
 | `MultiSigSigner` | `signerAccount` relation added |
-| `OffChainReceipt` | `signer` is an `Account` relation: read `signerId` |
+| `OffChainReceipt` | `uid` is a `BigInt`, returned as a string. `signer` is an `Account` relation: read `signerId` |
 | `Portfolio` | No field changes apart from the common ones |
-| `Proposal` | `balance` removed: read the chain storage `pips.deposits(pipId, proposer)`. `owner` is nullable. `snapshotId`, `skippedCount`, `executionScheduledAt`, `expiresAt` and `closedEvent` added. |
+| `Proposal` | `balance` removed: read the chain storage `pips.deposits(pipId, proposer)`. `owner` is nullable. `snapshotId`, `skippedCount`, `executionScheduledAt`, `expiresAt` and `closedEvent` added. `executionScheduledAt` and `expiresAt` are block numbers, as `BigInt`. |
 | `ProposalVote` | `account` is an `Account` relation: read `accountId` |
 | `SingleProposal` | `args` is an object in the [canonical encoding](./050-data-changes.mdx#event-and-call-arguments), not a JSON string, and is nullable |
 | `StakingEvent` | `stashAccount` removed: `stash` is an `Account` relation, so read `stashId`. `rewardDestinationAccount` is an `Account` relation: read `rewardDestinationAccountId`. `eraIndex` and `validator` added. |
 | `Sto` | `raisingAsset` relation (`raisingAssetId` unchanged), null for an off-chain raising asset. `tiers` amounts are decimal strings. |
 | `TransferComplianceExemption` | `exemptedEntity` relation (`exemptedEntityId` unchanged) |
-| `TrustedClaimIssuer` | `issuer` is an `Identity` relation: read `issuerId` |
+| `TrustedClaimIssuer` | `issuer` is an `Identity` relation: read `issuerId`. `trustedFor` added: the claim types the issuer is trusted for, as JSON text. See [Assets and holdings](./050-data-changes.mdx#assets-and-holdings). |
 
 ## Enum changes
 
@@ -140,7 +143,7 @@ The table leaves out the changes to every entity listed [above](#changes-to-ever
 | `AuthorizationStatusEnum` | `RetryLimitReached` added |
 | `MultiSigProposalStatusEnum` | `Approved` removed, `Invalidated` added |
 | `EventIdEnum`, `CallIdEnum`, `ModuleIdEnum` | Values added for events, calls and pallets up to chain v8.2.1, and `seeding` / `Seeded` for the synthetic seed event |
-| New | `AccountKeyRole`, `AgentHistoryType`, `AnomalyKind`, `ConfidentialAccountStateUpdateKind`, `CorporateActionKind`, `EntryDirection`, `HoldReason`, `HolderKind`, `IdentityKeyRole`, `MetadataScope`, `MovementKind`, `PolyxPool`, `TargetTreatment` |
+| New | `AccountKeyRole`, `AgentGroupType`, `AgentHistoryType`, `AnomalyKind`, `ConfidentialAccountStateUpdateKind`, `CorporateActionKind`, `EntryDirection`, `HoldReason`, `HolderKind`, `IdentityKeyRole`, `MetadataScope`, `MovementKind`, `PolyxPool`, `TargetTreatment` |
 
 ## Renamed collections
 
@@ -174,10 +177,12 @@ Collections that point at an entity used to get names generated from the column,
 ## New collections
 
 - **`Account`:** `keyAssignments`, `holdings`, `legsOut`, `legsIn`, `transfersOut`, `transfersIn`, `polyxEntries`, `stakingEvents`, `validatorEras`, `validatorSlashes`, `authorizationsReceived`, `signerOf`, `subsidiesPaid`, `subsidiesReceived`, `allowancesGranted`, `allowancesReceived`, `nftApprovalsGranted`, `nftApprovalsReceived`, `nftOperatorApprovalsGranted`, `nftOperatorApprovalsReceived`
-- **`Identity`:** `keys`, `holdings`, `instructionParties`, `authorizationsReceived`, `agentGroups`, `polyxEntries`, `distributions`
-- **`Asset`:** `holdings`, `nfts`, `metadata`, `distributions`, `corporateActions`, `checkpoints`, `checkpointSchedules`, `ballots`, `statTypes`, `transferCompliances`, `transferComplianceExemptions`, `agentGroups`, `fundings`, `allowances`, `nftApprovals`, `nftOperatorApprovals`
+- **`Identity`:** `keys`, `holdings`, `instructionParties`, `authorizationsReceived`, `polyxEntries`, `distributions`
+- **`Asset`:** `holdings`, `nfts`, `metadata`, `metadataKeys`, `collectionKeys`, `nftMetadata`, `distributions`, `corporateActions`, `checkpoints`, `checkpointSchedules`, `ballots`, `statTypes`, `transferCompliances`, `transferComplianceExemptions`, `agentGroups`, `fundings`, `allowances`, `nftApprovals`, `nftOperatorApprovals`
 - **`Portfolio`:** `holdings`, `legsOut`, `legsIn`
 - **`AssetHolder`:** `holdings`
+- **`Nft`:** `metadata`, `approvals`
+- **`MetadataKey`:** `assetValues`, `collectionKeys`, `nftValues`
 - **`Leg`:** `offChainReceipts`
 - **`Sto`:** `investments`
 - **`Extrinsic`:** `events`

@@ -3,7 +3,7 @@
 > How Polymesh is preparing its cryptography for quantum computing
 
 :::info Last updated
-13 December 2026. We update this page whenever a stage or target changes.
+29 December 2026. We update this page whenever a stage or target changes.
 :::
 
 ## Summary
@@ -110,20 +110,20 @@ flowchart LR
   end
   subgraph SK["User signing keys"]
     direction LR
-    S1["Opt-in post-quantum<br/>keys on Testnet<br/>Mid 2027"] --> S2["Opt-in post-quantum<br/>keys on Mainnet<br/>End 2027"] --> S3["Retire<br/>classical keys<br/>Before 2035"]
+    S1["Opt-in post-quantum<br/>keys on Testnet<br/>Mid Q1 2027"] --> S2["Opt-in post-quantum<br/>keys on Mainnet<br/>End of Q1 2027"] --> S3["Retire<br/>classical keys<br/>Before 2035"]
   end
 ```
 
-| Area                  | Stage                                       | Status      | Target\*    | Moves forward when                                                                                                                          |
-| --------------------- | ------------------------------------------- | ----------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| User signing keys     | Opt-in post-quantum keys on Testnet         | Planned     | Mid 2027    | Integrated with Polymesh identities and audited                                                                                             |
-| User signing keys     | Opt-in post-quantum keys on Mainnet         | Planned     | End 2027    | Testnet validation is complete                                                                                                              |
-| User signing keys     | Retire classical keys                       | Planned     | Before 2035 | Wallets, custodians and integrators are ready, after a long opt-in period and advance notice, and once approved through Polymesh governance |
-| Confidential Assets   | Choose implementation                       | In progress | Q2 2027     | One of the two implementations is chosen for Testnet                                                                                        |
-| Confidential Assets   | Post-quantum Confidential Assets on Testnet | Planned     | End 2027    | The full protocol is implemented and independently audited                                                                                  |
-| Confidential Assets   | Mainnet, with one-way migration             | Planned     | Mid 2028    | Testnet validation is complete and integrators are ready                                                                                    |
-| Node and network keys | Follow the Polkadot SDK                     | Monitoring  | Ongoing     | Post-quantum support is available in the Polkadot SDK                                                                                       |
-| EVM keys              | Follow Ethereum and the Polkadot SDK        | Monitoring  | Ongoing     | A post-quantum scheme is agreed for Ethereum wallets or `pallet-revive`                                                                     |
+| Area                  | Stage                                       | Status      | Target\*       | Moves forward when                                                                                                                          |
+| --------------------- | ------------------------------------------- | ----------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| User signing keys     | Opt-in post-quantum keys on Testnet         | Planned     | Mid Q1 2027    | Integrated with Polymesh identities and audited                                                                                             |
+| User signing keys     | Opt-in post-quantum keys on Mainnet         | Planned     | End of Q1 2027 | Testnet validation is complete                                                                                                              |
+| User signing keys     | Retire classical keys                       | Planned     | Before 2035    | Wallets, custodians and integrators are ready, after a long opt-in period and advance notice, and once approved through Polymesh governance |
+| Confidential Assets   | Choose implementation                       | In progress | Q2 2027        | One of the two implementations is chosen for Testnet                                                                                        |
+| Confidential Assets   | Post-quantum Confidential Assets on Testnet | Planned     | End 2027       | The full protocol is implemented and independently audited                                                                                  |
+| Confidential Assets   | Mainnet, with one-way migration             | Planned     | Mid 2028       | Testnet validation is complete and integrators are ready                                                                                    |
+| Node and network keys | Follow the Polkadot SDK                     | Monitoring  | Ongoing        | Post-quantum support is available in the Polkadot SDK                                                                                       |
+| EVM keys              | Follow Ethereum and the Polkadot SDK        | Monitoring  | Ongoing        | A post-quantum scheme is agreed for Ethereum wallets or `pallet-revive`                                                                     |
 
 \* Target dates are indicative and subject to change without notice. They reflect our current planning and are not a commitment. Node, network and EVM key timing depends on the Polkadot SDK, the Ethereum ecosystem and standards bodies, and moves with them. We will update this page whenever a stage or target changes.
 
