@@ -32,6 +32,22 @@ Each URL is also served without the network prefix: `graphql-v20.polymesh.live`,
 
 To check which version an endpoint serves, query `subqueryVersions { nodes { version } }`.
 
+## Changes since v20.0.0-alpha.5
+
+This changelog describes `v20.0.0-alpha.6`. If you have already moved to v20 on `v20.0.0-alpha.5`, check these breaking changes. An endpoint has them once it reports `20.0.0-alpha.6` or later.
+
+| Area | Change in v20.0.0-alpha.6 |
+| --- | --- |
+| Metadata keys | `GlobalMetadataKey` is now `MetadataKey`, which also holds local keys. A global key's id is `Global/<keyId>`, not `<keyId>`. `spec` is split into `url`, `description` and `typeDef`. |
+| Asset metadata | `AssetMetadata.scope`, `keyId` and `name` are now on its `key`. `AssetMetadata.keyId` is the `MetadataKey` row's id. A key with nothing set has no `AssetMetadata` row. |
+| Agent groups | `AgentGroupMembership` and `Identity.agentGroups` are removed. Read `groupType` and `customGroup` on `AssetAgent`. `AgentGroup.members` lists `AssetAgent` rows. |
+| Agent actions | `AssetAgentAction` gains issuing, redeeming and other actions, and loses those that no agent did. See [Agent actions](./050-data-changes.mdx#agent-actions). |
+| Large numbers | `Instruction.endBlock`, `Instruction.endAfterBlock`, `OffChainReceipt.uid`, `Proposal.executionScheduledAt` and `Proposal.expiresAt` are returned as strings. |
+
+It also adds NFT metadata (`NftCollectionKey`, `NftMetadata`), `TrustedClaimIssuer.trustedFor` and `Asset.customType`, and corrects `AssetMetadata.isLocked`, which showed some unlocked values as locked.
+
+If you run your own indexer, index again from an empty database to move from `v20.0.0-alpha.5` to `v20.0.0-alpha.6`.
+
 ## Dates
 
 All dates are Tuesdays. Testnet moves four weeks ahead of Mainnet, so you meet any break where it costs least.
